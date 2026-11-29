@@ -4181,3 +4181,12 @@ test('recognizes CockroachDB on resumes and job descriptions', () => {
     assert.equal(analyzeJobDescription({ title: '数据工程师', description }).tags.includes('CockroachDB'), expected);
   }
 });
+
+
+test('recognizes Aerospike on resumes and job descriptions', () => {
+  for (const [name, expected] of [["Aerospike", true], ["aerospike", true], ["Aero spike", true], ["MyAerospike", false], ["AerospikeExtra", false]]) {
+    const description = `岗位要求：熟悉 ${name}，负责数据平台开发。`;
+    assert.equal(parseResumeText(description).skills.includes('Aerospike'), expected);
+    assert.equal(analyzeJobDescription({ title: '数据工程师', description }).tags.includes('Aerospike'), expected);
+  }
+});
