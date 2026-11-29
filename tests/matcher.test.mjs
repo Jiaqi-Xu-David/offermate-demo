@@ -4190,3 +4190,12 @@ test('recognizes Aerospike on resumes and job descriptions', () => {
     assert.equal(analyzeJobDescription({ title: '数据工程师', description }).tags.includes('Aerospike'), expected);
   }
 });
+
+
+test('recognizes ArangoDB on resumes and job descriptions', () => {
+  for (const [name, expected] of [["ArangoDB", true], ["arangodb", true], ["Arango DB", true], ["MyArangoDB", false], ["ArangoDBExtra", false]]) {
+    const description = `岗位要求：熟悉 ${name}，负责数据平台开发。`;
+    assert.equal(parseResumeText(description).skills.includes('ArangoDB'), expected);
+    assert.equal(analyzeJobDescription({ title: '数据工程师', description }).tags.includes('ArangoDB'), expected);
+  }
+});
