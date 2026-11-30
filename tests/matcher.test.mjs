@@ -4207,3 +4207,11 @@ test('recognizes Memcached on resumes and job descriptions', () => {
     assert.equal(analyzeJobDescription({ title: '后端工程师', description }).tags.includes('Memcached'), expected);
   }
 });
+
+test('recognizes NATS on resumes and job descriptions', () => {
+  for (const [name, expected] of [["NATS", true], ["nats", true], ["N ATS", true], ["MyNATS", false], ["NATSExtra", false]]) {
+    const description = `岗位要求：熟悉 ${name}，负责后端平台开发。`;
+    assert.equal(parseResumeText(description).skills.includes('NATS'), expected);
+    assert.equal(analyzeJobDescription({ title: '后端工程师', description }).tags.includes('NATS'), expected);
+  }
+});
