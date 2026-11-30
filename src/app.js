@@ -1,3 +1,4 @@
+import { validateResumeUpload } from './resume-upload.js';
 import {
   COMPANY,
   SAMPLE_RESUME_TEXT,
@@ -2118,6 +2119,14 @@ elements.resumeUploadForm.addEventListener('submit', async (event) => {
   const file = elements.resumeFile.files?.[0];
   if (!file) {
     state.parseStatus = '请先选择一份文本型 PDF 简历，或点击“使用示例简历”体验完整流程。';
+    renderProfile();
+    return;
+  }
+
+  try {
+    validateResumeUpload(file);
+  } catch (error) {
+    state.parseStatus = error.message;
     renderProfile();
     return;
   }

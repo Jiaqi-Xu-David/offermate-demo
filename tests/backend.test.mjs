@@ -1333,7 +1333,7 @@ test('routes low-quality PDF extraction through OCR before matching', async () =
 test('normalizes legacy PDF mime types before OCR extraction', async () => {
   const resumeApi = await readFile(new URL('../functions/api/resumes.js', import.meta.url), 'utf8');
 
-  assert.ok(resumeApi.includes("const PDF_MIME_TYPES = new Set(['application/pdf', 'application/x-pdf', 'application/acrobat'])"));
+  assert.ok(resumeApi.includes("import { PDF_MIME_TYPES, validateResumeUpload } from '../../src/resume-upload.js'"));
   assert.ok(resumeApi.includes('const PDF_MAGIC_BYTES = [0x25, 0x50, 0x44, 0x46]'));
   assert.ok(resumeApi.includes('if (looksLikePdfBuffer(fileBytes)) return \'application/pdf\';'));
   assert.ok(resumeApi.includes("mimeType: normalizedMimeType"));

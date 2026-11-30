@@ -1,12 +1,11 @@
+import { PDF_MIME_TYPES, validateResumeUpload } from '../../src/resume-upload.js';
 import { extractResumeTextFromPdf } from '../../src/backend/ocr.js';
 import { createResumeAndMatchRun, deleteStudentResume, listStudentHistory } from '../../src/backend/database.js';
 import { jsonResponse, requireUser } from '../_lib/api.js';
 
 const MAX_STORED_RESUME_FILE_BYTES = 700_000;
-const MAX_RESUME_UPLOAD_BYTES = 10_000_000;
 const MAX_RESUME_TEXT_CHARS = 50_000;
 const MIN_RESUME_TEXT_CHARS = 40;
-const PDF_MIME_TYPES = new Set(['application/pdf', 'application/x-pdf', 'application/acrobat']);
 const PDF_MAGIC_BYTES = [0x25, 0x50, 0x44, 0x46];
 
 function bytesToBase64(bytes) {
@@ -40,16 +39,7 @@ export function ensureSupportedResumeUpload(file, fileBytes = null) {
     throw new Error('文件内容不是有效的 PDF，请重新导出后再试。');
   }
   const mimeType = normalizeResumeMimeType(fileName, file?.type, fileBytes);
-  const looksLikePdf = mimeType === 'application/pdf';
-  if (!looksLikePdf) {
-    throw new Error('仅支持 PDF 简历上传，请重新选择 .pdf 文件。');
-  }
-  if (Number(file?.size ?? 0) === 0) {
-    throw new Error('上传的 PDF 为空，请重新导出后再试。');
-  }
-  if (Number(file?.size ?? 0) > MAX_RESUME_UPLOAD_BYTES) {
-    throw new Error('PDF 文件过大，当前上传上限为 10MB。');
-  }
+  validateResumeUpload({ name: fileName, type: mimeType, size: file?.size });
 }
 
 export function validateResumeText(rawText) {
