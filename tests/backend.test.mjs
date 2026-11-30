@@ -2730,3 +2730,11 @@ test('strips Finnish standalone page totals and preserves prose', async () => {
   );
   assert.equal(text, "Name: Lina\nReference: Sivu 1 / 3");
 });
+
+test('downloads resumes with malformed Unicode filenames without throwing', () => {
+  const header = buildDownloadContentDisposition('简历\uD800.pdf');
+  assert.match(header, /%EF%BF%BD.pdf$/);
+  assert.doesNotThrow(() => new Headers({ 'Content-Disposition': header }));
+  const emojiHeader = buildDownloadContentDisposition('简历😀.pdf');
+  assert.match(emojiHeader, /%F0%9F%98%80.pdf$/);
+});

@@ -4,6 +4,7 @@ import { jsonResponse, requireUser } from '../../_lib/api.js';
 function normalizeDownloadFileName(fileName) {
   return (
     String(fileName ?? 'resume.pdf')
+      .replace(/[\uD800-\uDFFF]/gu, '\uFFFD')
       .replace(/[\u0000-\u001F\u007F]+/g, ' ')
       .replace(/[/\\]+/g, '-')
       .replace(/\s+/g, ' ')
