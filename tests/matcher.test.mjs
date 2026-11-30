@@ -4199,3 +4199,11 @@ test('recognizes ArangoDB on resumes and job descriptions', () => {
     assert.equal(analyzeJobDescription({ title: '数据工程师', description }).tags.includes('ArangoDB'), expected);
   }
 });
+
+test('recognizes Memcached on resumes and job descriptions', () => {
+  for (const [name, expected] of [["Memcached", true], ["memcached", true], ["Mem cached", true], ["MyMemcached", false], ["MemcachedExtra", false]]) {
+    const description = `岗位要求：熟悉 ${name}，负责后端平台开发。`;
+    assert.equal(parseResumeText(description).skills.includes('Memcached'), expected);
+    assert.equal(analyzeJobDescription({ title: '后端工程师', description }).tags.includes('Memcached'), expected);
+  }
+});
