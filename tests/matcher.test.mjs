@@ -4223,3 +4223,14 @@ test('recognizes ZeroMQ on resumes and job descriptions', () => {
     assert.equal(analyzeJobDescription({ title: '后端工程师', description }).tags.includes('ZeroMQ'), expected);
   }
 });
+
+test('normalizes fullwidth HR stage filters before selecting candidates', () => {
+  const candidates = [
+    { ...CANDIDATES[0], id: 'submitted', submittedJobIds: [JOBS[0].id] },
+    { ...CANDIDATES[0], id: 'pending', submittedJobIds: [] },
+  ];
+  for (const stage of ['ＮＯＴ ＳＵＢＭＩＴＴＥＤ', 'ｎｏｔ－ｓｕｂｍｉｔｔｅｄ']) {
+    assert.deepEqual(filterHrCandidatesForReview(candidates, JOBS, { stage }).map((candidate) => candidate.id), ['pending']);
+  }
+  assert.deepEqual(filterHrCandidatesForReview(candidates, JOBS, { stage: 'ＳＵＢＭＩＴＴＥＤ' }).map((candidate) => candidate.id), ['submitted']);
+});

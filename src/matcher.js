@@ -2553,6 +2553,7 @@ function getHrCandidateExtractionSearchTerms(candidate) {
 
 function normalizeHrCandidateStage(stage) {
   const normalized = String(stage ?? '')
+    .normalize('NFKC')
     .trim()
     .toLocaleLowerCase('zh-CN')
     .replace(/[_\s]+/g, '-');
