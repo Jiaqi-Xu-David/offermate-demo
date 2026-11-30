@@ -4215,3 +4215,11 @@ test('recognizes NATS on resumes and job descriptions', () => {
     assert.equal(analyzeJobDescription({ title: '后端工程师', description }).tags.includes('NATS'), expected);
   }
 });
+
+test('recognizes ZeroMQ on resumes and job descriptions', () => {
+  for (const [name, expected] of [["ZeroMQ", true], ["zeromq", true], ["Zero MQ", true], ["MyZeroMQ", false], ["ZeroMQExtra", false]]) {
+    const description = `岗位要求：熟悉 ${name}，负责后端平台开发。`;
+    assert.equal(parseResumeText(description).skills.includes('ZeroMQ'), expected);
+    assert.equal(analyzeJobDescription({ title: '后端工程师', description }).tags.includes('ZeroMQ'), expected);
+  }
+});
