@@ -1,3 +1,4 @@
+import { withPendingForm } from './form-submission.js';
 import { apiRequest } from './api-client.js';
 import { validateResumeUpload } from './resume-upload.js';
 import {
@@ -1884,19 +1885,21 @@ async function bootstrapSession() {
 
 elements.loginForm.addEventListener('submit', async (event) => {
   event.preventDefault();
-  elements.loginError.textContent = '';
-  try {
-    const payload = await apiRequest('/api/login', {
-      method: 'POST',
-      body: JSON.stringify({
-        email: elements.loginEmail.value,
-        password: elements.loginPassword.value,
-      }),
-    });
-    await enterApp(payload.user);
-  } catch (error) {
-    showLogin(error.message);
-  }
+  await withPendingForm(elements.loginForm, async () => {
+    elements.loginError.textContent = '';
+    try {
+      const payload = await apiRequest('/api/login', {
+        method: 'POST',
+        body: JSON.stringify({
+          email: elements.loginEmail.value,
+          password: elements.loginPassword.value,
+        }),
+      });
+      await enterApp(payload.user);
+    } catch (error) {
+      showLogin(error.message);
+    }
+  });
 });
 
 elements.openRegisterModal.addEventListener('click', () => {
@@ -1921,27 +1924,29 @@ elements.registerDialog.addEventListener('click', (event) => {
 
 elements.registerForm.addEventListener('submit', async (event) => {
   event.preventDefault();
-  elements.registerError.textContent = '';
-  if (elements.registerPassword.value !== elements.registerConfirmPassword.value) {
-    elements.registerError.textContent = '两次密码输入不一致。';
-    return;
-  }
+  await withPendingForm(elements.registerForm, async () => {
+    elements.registerError.textContent = '';
+    if (elements.registerPassword.value !== elements.registerConfirmPassword.value) {
+      elements.registerError.textContent = '两次密码输入不一致。';
+      return;
+    }
 
-  try {
-    const payload = await apiRequest('/api/register', {
-      method: 'POST',
-      body: JSON.stringify({
-        name: elements.registerName.value,
-        email: elements.registerEmail.value,
-        password: elements.registerPassword.value,
-        confirmPassword: elements.registerConfirmPassword.value,
-      }),
-    });
-    elements.registerDialog.close();
-    await enterApp(payload.user);
-  } catch (error) {
-    elements.registerError.textContent = error.message;
-  }
+    try {
+      const payload = await apiRequest('/api/register', {
+        method: 'POST',
+        body: JSON.stringify({
+          name: elements.registerName.value,
+          email: elements.registerEmail.value,
+          password: elements.registerPassword.value,
+          confirmPassword: elements.registerConfirmPassword.value,
+        }),
+      });
+      elements.registerDialog.close();
+      await enterApp(payload.user);
+    } catch (error) {
+      elements.registerError.textContent = error.message;
+    }
+  });
 });
 
 elements.logoutButton.addEventListener('click', async () => {
