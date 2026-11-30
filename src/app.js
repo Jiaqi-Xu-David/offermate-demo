@@ -789,13 +789,14 @@ async function toggleStudentApplication(job) {
   try {
     if (existing) {
       await apiRequest(`/api/applications?jobId=${encodeURIComponent(job.id)}`, { method: 'DELETE' });
+      state.applications = state.applications.filter((item) => item.jobId !== job.id);
     } else {
-      await apiRequest('/api/applications', {
+      const payload = await apiRequest('/api/applications', {
         method: 'POST',
         body: JSON.stringify({ jobId: job.id }),
       });
+      state.applications = [payload.application, ...state.applications.filter((item) => item.jobId !== job.id)];
     }
-    await refreshStudentApplications();
     state.applicationNotice = existing ? `已撤回「${job.title}」的投递。` : `已投递「${job.title}」，HR 现在可以看到你的材料。`;
     state.applicationNoticeTone = 'success';
   } catch (error) {
