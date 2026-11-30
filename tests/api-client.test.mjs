@@ -1,0 +1,52 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { apiRequest } from '../src/api-client.js';
+
+test('request timeout covers reading the response body even with an external signal', async (t) => {
+  for (const signal of [undefined, new AbortController().signal]) {
+    t.mock.method(globalThis, 'fetch', async (_path, options) => ({
+      ok: true,
+      json: () => new Promise((_resolve, reject) => {
+        options.signal.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')), { once: true });
+      }),
+    }));
+    let guard;
+    try {
+      await assert.rejects(Promise.race([
+        apiRequest('/api/resumes', { timeoutMs: 10, signal }),
+        new Promise((_resolve, reject) => { guard = setTimeout(() => reject(new Error('timeout did not cover body')), 200); }),
+      ]), /请求超时/);
+    } finally { clearTimeout(guard); }
+  }
+});
+
+test('invalid successful responses produce an actionable error instead of an empty payload', async (t) => {
+  for (const body of ['null', '[]', '<html>gateway error</html>']) {
+    t.mock.method(globalThis, 'fetch', async () => new Response(body, { status: 200 }));
+    await assert.rejects(apiRequest('/api/login'), /响应格式/);
+  }
+});
+
+test('request client preserves JSON and multipart payloads and server error messages', async (t) => {
+  const form = new FormData();
+  form.append('resume', new Blob(['pdf']), 'resume.pdf');
+  t.mock.method(globalThis, 'fetch', async (_path, options) => {
+    assert.equal(options.credentials, 'same-origin');
+    assert.equal(options.body, form);
+    assert.equal(options.headers, undefined);
+    return Response.json({ resume: { id: 'uploaded' } });
+  });
+  assert.deepEqual(await apiRequest('/api/resumes', { method: 'POST', body: form }), { resume: { id: 'uploaded' } });
+  t.mock.method(globalThis, 'fetch', async () => Response.json({ error: '邮箱或密码不正确。' }, { status: 401 }));
+  await assert.rejects(apiRequest('/api/login'), /邮箱或密码不正确/);
+});
+
+test('explicit cancellation is distinct from a timeout', async (t) => {
+  const controller = new AbortController();
+  t.mock.method(globalThis, 'fetch', async (_path, options) => {
+    controller.abort();
+    assert.equal(options.signal.aborted, true);
+    throw new DOMException('Aborted', 'AbortError');
+  });
+  await assert.rejects(apiRequest('/api/jobs', { signal: controller.signal }), /请求已取消/);
+});

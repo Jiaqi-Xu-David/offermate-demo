@@ -1,3 +1,4 @@
+import { apiRequest } from './api-client.js';
 import { validateResumeUpload } from './resume-upload.js';
 import {
   COMPANY,
@@ -222,36 +223,6 @@ function resetStudentWorkspaceState(name = '求职者') {
   if (elements.resumeFile) elements.resumeFile.value = '';
 }
 
-async function apiRequest(path, options = {}) {
-  const controller = new AbortController();
-  const timeout = window.setTimeout(() => controller.abort(), options.timeoutMs ?? 90_000);
-  let response;
-  try {
-    response = await fetch(path, {
-      credentials: 'same-origin',
-      ...options,
-      signal: options.signal ?? controller.signal,
-      headers: options.body instanceof FormData ? options.headers : {
-        'Content-Type': 'application/json',
-        ...(options.headers ?? {}),
-      },
-    });
-  } catch (error) {
-    if (error.name === 'AbortError') throw new Error('请求超时，请检查网络后重试；当前输入仍保留在页面中。');
-    throw new Error('网络请求失败，请检查连接后重试。');
-  } finally {
-    window.clearTimeout(timeout);
-  }
-  const payload = await response.json().catch(() => ({}));
-  if (!response.ok) {
-    const fallback =
-      response.status === 404
-        ? '当前页面没有连接后端接口。请用 Cloudflare Pages Functions 本地服务或线上部署地址打开。'
-        : '请求失败，请稍后再试。';
-    throw new Error(payload.error ?? fallback);
-  }
-  return payload;
-}
 
 function getRoleLabel(role) {
   return { student: '求职者', hr: 'HR', admin: '管理员' }[role] ?? role;

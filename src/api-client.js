@@ -1,0 +1,49 @@
+export async function apiRequest(path, options = {}) {
+  const { timeoutMs = 90_000, signal: externalSignal, ...requestOptions } = options;
+  const controller = new AbortController();
+  const cancel = () => controller.abort();
+  if (externalSignal?.aborted) cancel();
+  else externalSignal?.addEventListener('abort', cancel, { once: true });
+  const timeout = setTimeout(cancel, timeoutMs);
+  try {
+    let response;
+    let payload;
+    try {
+      response = await fetch(path, {
+        credentials: 'same-origin',
+        ...requestOptions,
+        signal: controller.signal,
+        headers: options.body instanceof FormData ? options.headers : {
+          'Content-Type': 'application/json',
+          ...(options.headers ?? {}),
+        },
+      });
+      try {
+        payload = await response.json();
+      } catch (error) {
+        if (controller.signal.aborted || error.name === 'AbortError') throw error;
+        if (error instanceof SyntaxError) payload = null;
+        else throw error;
+      }
+    } catch (error) {
+      if (externalSignal?.aborted) throw new Error('请求已取消，当前输入仍保留在页面中。');
+      if (controller.signal.aborted || error.name === 'AbortError') {
+        throw new Error('请求超时，请检查网络后重试；当前输入仍保留在页面中。');
+      }
+      throw new Error('网络请求失败，请检查连接后重试。');
+    }
+    if (!response.ok) {
+      const fallback = response.status === 404
+        ? '当前页面没有连接后端接口。请用 Cloudflare Pages Functions 本地服务或线上部署地址打开。'
+        : '请求失败，请稍后再试。';
+      throw new Error(typeof payload?.error === 'string' ? payload.error : fallback);
+    }
+    if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+      throw new Error('服务器响应格式异常，请稍后重试；当前输入仍保留在页面中。');
+    }
+    return payload;
+  } finally {
+    clearTimeout(timeout);
+    externalSignal?.removeEventListener('abort', cancel);
+  }
+}
