@@ -114,6 +114,7 @@ const elements = {
   registerConfirmPassword: document.querySelector('#register-confirm-password'),
   registerError: document.querySelector('#register-error'),
   logoutButton: document.querySelector('#logout-button'),
+  sessionStatus: document.querySelector('#session-status'),
   authUserName: document.querySelector('#auth-user-name'),
   authRoleLabel: document.querySelector('#auth-role-label'),
   studentWorkspace: document.querySelector('#student-workspace'),
@@ -1951,8 +1952,19 @@ elements.registerForm.addEventListener('submit', async (event) => {
 });
 
 elements.logoutButton.addEventListener('click', async () => {
-  await apiRequest('/api/logout', { method: 'POST', body: JSON.stringify({}) }).catch(() => {});
-  showLogin();
+  if (elements.logoutButton.disabled) return;
+  elements.logoutButton.disabled = true;
+  elements.logoutButton.textContent = '正在退出…';
+  elements.sessionStatus.textContent = '';
+  try {
+    await apiRequest('/api/logout', { method: 'POST', body: JSON.stringify({}) });
+    showLogin();
+  } catch (error) {
+    elements.sessionStatus.textContent = `退出失败：${error.message} 请重试退出登录。`;
+  } finally {
+    elements.logoutButton.disabled = false;
+    elements.logoutButton.textContent = '退出登录';
+  }
 });
 
 elements.refreshJobsButton.addEventListener('click', async () => {
