@@ -13,7 +13,8 @@ export function jsonResponse(body, status = 200, headers = {}) {
 
 export async function readJson(request) {
   try {
-    return await request.json();
+    const body = await request.json();
+    return body && typeof body === 'object' && !Array.isArray(body) ? body : {};
   } catch {
     return {};
   }
