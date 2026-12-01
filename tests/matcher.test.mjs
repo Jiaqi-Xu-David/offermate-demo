@@ -4250,3 +4250,11 @@ test('recognizes ActiveMQ on resumes and job descriptions', () => {
     assert.equal(analyzeJobDescription({ title: '后端工程师', description }).tags.includes('ActiveMQ'), expected);
   }
 });
+
+test('recognizes Hazelcast on resumes and job descriptions', () => {
+  for (const [name, expected] of [['Hazelcast', true], ['hazelcast', true], ['Hazel cast', true], ['MyHazelcast', false], ['HazelcastExtra', false]]) {
+    const description = `岗位要求：熟悉 ${name}，负责缓存平台开发。`;
+    assert.equal(parseResumeText(description).skills.includes('Hazelcast'), expected);
+    assert.equal(analyzeJobDescription({ title: '后端工程师', description }).tags.includes('Hazelcast'), expected);
+  }
+});
