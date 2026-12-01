@@ -4234,3 +4234,11 @@ test('normalizes fullwidth HR stage filters before selecting candidates', () => 
   }
   assert.deepEqual(filterHrCandidatesForReview(candidates, JOBS, { stage: 'ＳＵＢＭＩＴＴＥＤ' }).map((candidate) => candidate.id), ['submitted']);
 });
+
+test('recognizes Pulsar on resumes and job descriptions', () => {
+  for (const [name, expected] of [['Pulsar', true], ['pulsar', true], ['Pul sar', true], ['MyPulsar', false], ['PulsarExtra', false]]) {
+    const description = `岗位要求：熟悉 ${name}，负责消息平台开发。`;
+    assert.equal(parseResumeText(description).skills.includes('Pulsar'), expected);
+    assert.equal(analyzeJobDescription({ title: '后端工程师', description }).tags.includes('Pulsar'), expected);
+  }
+});
