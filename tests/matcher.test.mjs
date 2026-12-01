@@ -4242,3 +4242,11 @@ test('recognizes Pulsar on resumes and job descriptions', () => {
     assert.equal(analyzeJobDescription({ title: '后端工程师', description }).tags.includes('Pulsar'), expected);
   }
 });
+
+test('recognizes ActiveMQ on resumes and job descriptions', () => {
+  for (const [name, expected] of [['ActiveMQ', true], ['activemq', true], ['Active MQ', true], ['MyActiveMQ', false], ['ActiveMQExtra', false]]) {
+    const description = `岗位要求：熟悉 ${name}，负责后端平台开发。`;
+    assert.equal(parseResumeText(description).skills.includes('ActiveMQ'), expected);
+    assert.equal(analyzeJobDescription({ title: '后端工程师', description }).tags.includes('ActiveMQ'), expected);
+  }
+});
