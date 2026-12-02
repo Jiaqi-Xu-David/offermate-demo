@@ -4274,3 +4274,11 @@ test('recognizes HAProxy on resumes and job descriptions', () => {
     assert.equal(analyzeJobDescription({ title: '后端工程师', description }).tags.includes('HAProxy'), expected);
   }
 });
+
+test('recognizes Traefik on resumes and job descriptions', () => {
+  for (const [name, expected] of [['Traefik', true], ['traefik', true], ['Trae fik', true], ['MyTraefik', false], ['TraefikExtra', false]]) {
+    const description = `岗位要求：熟悉 ${name}，负责云原生网关开发。`;
+    assert.equal(parseResumeText(description).skills.includes('Traefik'), expected);
+    assert.equal(analyzeJobDescription({ title: '后端工程师', description }).tags.includes('Traefik'), expected);
+  }
+});
