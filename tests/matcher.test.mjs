@@ -4266,3 +4266,11 @@ test('recognizes Hazelcast on resumes and job descriptions', () => {
     assert.equal(analyzeJobDescription({ title: '后端工程师', description }).tags.includes('Nginx'), expected);
   }
 });
+
+test('recognizes HAProxy on resumes and job descriptions', () => {
+  for (const [name, expected] of [['HAProxy', true], ['haproxy', true], ['HA Proxy', true], ['MyHAProxy', false], ['HAProxyExtra', false]]) {
+    const description = `岗位要求：熟悉 ${name}，负责负载均衡平台开发。`;
+    assert.equal(parseResumeText(description).skills.includes('HAProxy'), expected);
+    assert.equal(analyzeJobDescription({ title: '后端工程师', description }).tags.includes('HAProxy'), expected);
+  }
+});
