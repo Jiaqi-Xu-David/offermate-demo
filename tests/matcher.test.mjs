@@ -4258,3 +4258,11 @@ test('recognizes Hazelcast on resumes and job descriptions', () => {
     assert.equal(analyzeJobDescription({ title: '后端工程师', description }).tags.includes('Hazelcast'), expected);
   }
 });
+
+ test('recognizes Nginx on resumes and job descriptions', () => {
+  for (const [name, expected] of [['Nginx', true], ['nginx', true], ['Ng inx', true], ['MyNginx', false], ['NginxExtra', false]]) {
+    const description = `岗位要求：熟悉 ${name}，负责网关平台开发。`;
+    assert.equal(parseResumeText(description).skills.includes('Nginx'), expected);
+    assert.equal(analyzeJobDescription({ title: '后端工程师', description }).tags.includes('Nginx'), expected);
+  }
+});
