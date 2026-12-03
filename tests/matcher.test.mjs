@@ -4290,3 +4290,11 @@ test('recognizes Traefik on resumes and job descriptions', () => {
     assert.equal(analyzeJobDescription({ title: '构建工程师', description }).tags.includes('CMake'), expected);
   }
 });
+
+ test('recognizes Ninja build skills in resumes and jobs', () => {
+  for (const [name, expected] of [['Ninja', true], ['ninja', true], ['Nin ja', true], ['MyNinja', false], ['NinjaExtra', false]]) {
+    const description = `岗位要求：熟悉 ${name}，负责构建系统开发。`;
+    assert.equal(parseResumeText(description).skills.includes('Ninja'), expected);
+    assert.equal(analyzeJobDescription({ title: '构建工程师', description }).tags.includes('Ninja'), expected);
+  }
+});
