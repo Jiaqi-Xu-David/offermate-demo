@@ -4298,3 +4298,11 @@ test('recognizes Traefik on resumes and job descriptions', () => {
     assert.equal(analyzeJobDescription({ title: '构建工程师', description }).tags.includes('Ninja'), expected);
   }
 });
+
+ test('recognizes Bazel build skills in resumes and jobs', () => {
+  for (const [name, expected] of [['Bazel', true], ['bazel', true], ['Ba zel', true], ['MyBazel', false], ['BazelExtra', false]]) {
+    const description = `岗位要求：熟悉 ${name}，负责构建系统开发。`;
+    assert.equal(parseResumeText(description).skills.includes('Bazel'), expected);
+    assert.equal(analyzeJobDescription({ title: '构建工程师', description }).tags.includes('Bazel'), expected);
+  }
+});
