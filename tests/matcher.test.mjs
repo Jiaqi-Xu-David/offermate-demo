@@ -4282,3 +4282,11 @@ test('recognizes Traefik on resumes and job descriptions', () => {
     assert.equal(analyzeJobDescription({ title: '后端工程师', description }).tags.includes('Traefik'), expected);
   }
 });
+
+ test('recognizes CMake build skills in resumes and jobs', () => {
+  for (const [name, expected] of [['CMake', true], ['cmake', true], ['C Make', true], ['MyCMake', false], ['CMakeExtra', false]]) {
+    const description = `岗位要求：熟悉 ${name}，负责构建系统开发。`;
+    assert.equal(parseResumeText(description).skills.includes('CMake'), expected);
+    assert.equal(analyzeJobDescription({ title: '构建工程师', description }).tags.includes('CMake'), expected);
+  }
+});
