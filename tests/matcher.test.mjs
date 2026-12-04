@@ -4314,3 +4314,11 @@ test('recognizes Traefik on resumes and job descriptions', () => {
     assert.equal(analyzeJobDescription({ title: '构建工程师', description }).tags.includes('Meson'), expected);
   }
 });
+
+ test('recognizes Conan tooling in resumes and jobs', () => {
+  for (const [name, expected] of [['Conan', true], ['cONAN', true], ['Co nan', true], ['MyConan', false], ['ConanExtra', false]]) {
+    const description = `岗位要求：熟悉 ${name}，负责构建工具开发。`;
+    assert.equal(parseResumeText(description).skills.includes('Conan'), expected);
+    assert.equal(analyzeJobDescription({ title: '构建工程师', description }).tags.includes('Conan'), expected);
+  }
+});
