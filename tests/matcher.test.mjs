@@ -4322,3 +4322,11 @@ test('recognizes Traefik on resumes and job descriptions', () => {
     assert.equal(analyzeJobDescription({ title: '构建工程师', description }).tags.includes('Conan'), expected);
   }
 });
+
+ test('recognizes vcpkg tooling in resumes and jobs', () => {
+  for (const [name, expected] of [['vcpkg', true], ['VCPKG', true], ['vc pkg', true], ['Myvcpkg', false], ['vcpkgExtra', false]]) {
+    const description = `岗位要求：熟悉 ${name}，负责构建工具开发。`;
+    assert.equal(parseResumeText(description).skills.includes('vcpkg'), expected);
+    assert.equal(analyzeJobDescription({ title: '构建工程师', description }).tags.includes('vcpkg'), expected);
+  }
+});
