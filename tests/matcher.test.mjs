@@ -4330,3 +4330,11 @@ test('recognizes Traefik on resumes and job descriptions', () => {
     assert.equal(analyzeJobDescription({ title: '构建工程师', description }).tags.includes('vcpkg'), expected);
   }
 });
+
+test('recognizes Podman container tooling in resumes and jobs', () => {
+  for (const [name, expected] of [['Podman', true], ['podman', true], ['Pod man', true], ['MyPodman', false], ['PodmanExtra', false]]) {
+    const description = `岗位要求：熟悉 ${name}，负责容器镜像构建。`;
+    assert.equal(parseResumeText(description).skills.includes('Podman'), expected);
+    assert.equal(analyzeJobDescription({ title: '平台工程师', description }).tags.includes('Podman'), expected);
+  }
+});
