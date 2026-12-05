@@ -4338,3 +4338,11 @@ test('recognizes Podman container tooling in resumes and jobs', () => {
     assert.equal(analyzeJobDescription({ title: '平台工程师', description }).tags.includes('Podman'), expected);
   }
 });
+
+test('recognizes Buildah container tooling in resumes and jobs', () => {
+  for (const [name, expected] of [['Buildah', true], ['buildah', true], ['Build ah', true], ['MyBuildah', false], ['BuildahExtra', false]]) {
+    const description = `岗位要求：熟悉 ${name}，负责容器镜像构建。`;
+    assert.equal(parseResumeText(description).skills.includes('Buildah'), expected);
+    assert.equal(analyzeJobDescription({ title: '平台工程师', description }).tags.includes('Buildah'), expected);
+  }
+});
