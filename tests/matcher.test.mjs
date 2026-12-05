@@ -4346,3 +4346,11 @@ test('recognizes Buildah container tooling in resumes and jobs', () => {
     assert.equal(analyzeJobDescription({ title: '平台工程师', description }).tags.includes('Buildah'), expected);
   }
 });
+
+test('recognizes Kaniko container tooling in resumes and jobs', () => {
+  for (const [name, expected] of [['Kaniko', true], ['kaniko', true], ['Ka niko', true], ['MyKaniko', false], ['KanikoExtra', false]]) {
+    const description = `岗位要求：熟悉 ${name}，负责容器镜像构建。`;
+    assert.equal(parseResumeText(description).skills.includes('Kaniko'), expected);
+    assert.equal(analyzeJobDescription({ title: '平台工程师', description }).tags.includes('Kaniko'), expected);
+  }
+});
