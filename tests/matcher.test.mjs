@@ -4354,3 +4354,11 @@ test('recognizes Kaniko container tooling in resumes and jobs', () => {
     assert.equal(analyzeJobDescription({ title: '平台工程师', description }).tags.includes('Kaniko'), expected);
   }
 });
+
+test('recognizes SolidJS frontend skills in resumes and jobs', () => {
+  for (const [name, expected] of [['SolidJS', true], ['SOLIDJS', true], ['Solid JS', true], ['MySolidJS', false], ['SolidJSExtra', false]]) {
+    const description = `岗位要求：熟悉 ${name}，负责前端应用开发。`;
+    assert.equal(parseResumeText(description).skills.includes('SolidJS'), expected);
+    assert.equal(analyzeJobDescription({ title: '前端工程师', description }).tags.includes('SolidJS'), expected);
+  }
+});
