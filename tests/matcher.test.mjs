@@ -4370,3 +4370,11 @@ test('recognizes Alpine.js frontend skills in resumes and jobs', () => {
     assert.equal(analyzeJobDescription({ title: '前端工程师', description }).tags.includes('Alpine.js'), expected);
   }
 });
+
+test('recognizes Preact frontend skills in resumes and jobs', () => {
+  for (const [name, expected] of [['Preact', true], ['PREACT', true], ['Pre act', true], ['MyPreact', false], ['PreactExtra', false]]) {
+    const description = `岗位要求：熟悉 ${name}，负责前端应用开发。`;
+    assert.equal(parseResumeText(description).skills.includes('Preact'), expected);
+    assert.equal(analyzeJobDescription({ title: '前端工程师', description }).tags.includes('Preact'), expected);
+  }
+});
