@@ -4362,3 +4362,11 @@ test('recognizes SolidJS frontend skills in resumes and jobs', () => {
     assert.equal(analyzeJobDescription({ title: '前端工程师', description }).tags.includes('SolidJS'), expected);
   }
 });
+
+test('recognizes Alpine.js frontend skills in resumes and jobs', () => {
+  for (const [name, expected] of [['Alpine.js', true], ['ALPINE.JS', true], ['Alpine JS', true], ['MyAlpine.js', false], ['Alpine.jsExtra', false]]) {
+    const description = `岗位要求：熟悉 ${name}，负责前端应用开发。`;
+    assert.equal(parseResumeText(description).skills.includes('Alpine.js'), expected);
+    assert.equal(analyzeJobDescription({ title: '前端工程师', description }).tags.includes('Alpine.js'), expected);
+  }
+});
