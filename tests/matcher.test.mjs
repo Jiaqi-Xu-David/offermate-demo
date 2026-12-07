@@ -4378,3 +4378,11 @@ test('recognizes Preact frontend skills in resumes and jobs', () => {
     assert.equal(analyzeJobDescription({ title: '前端工程师', description }).tags.includes('Preact'), expected);
   }
 });
+
+test('recognizes Qwik frontend tooling in resumes and jobs', () => {
+  for (const [name, expected] of [['Qwik', true], ['QWIK', true], ['Q wik', true], ['MyQwik', false], ['QwikExtra', false]]) {
+    const description = `岗位要求：熟悉 ${name}，负责前端应用开发。`;
+    assert.equal(parseResumeText(description).skills.includes('Qwik'), expected);
+    assert.equal(analyzeJobDescription({ title: '前端工程师', description }).tags.includes('Qwik'), expected);
+  }
+});
