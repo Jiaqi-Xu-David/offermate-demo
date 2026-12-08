@@ -4402,3 +4402,11 @@ test('recognizes Stencil frontend tooling in resumes and jobs', () => {
     assert.equal(analyzeJobDescription({ title: '前端工程师', description }).tags.includes('Stencil'), expected);
   }
 });
+
+ test('recognizes WebdriverIO testing skills in resumes and jobs', () => {
+  for (const [name, expected] of [['WebdriverIO', true], ['WEBDRIVERIO', true], ['Webdriver IO', true], ['MyWebdriverIO', false], ['WebdriverIOExtra', false]]) {
+    const description = `岗位要求：熟悉 ${name}，负责自动化测试。`;
+    assert.equal(parseResumeText(description).skills.includes('WebdriverIO'), expected);
+    assert.equal(analyzeJobDescription({ title: '测试工程师', description }).tags.includes('WebdriverIO'), expected);
+  }
+});
