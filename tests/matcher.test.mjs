@@ -4410,3 +4410,11 @@ test('recognizes Stencil frontend tooling in resumes and jobs', () => {
     assert.equal(analyzeJobDescription({ title: '测试工程师', description }).tags.includes('WebdriverIO'), expected);
   }
 });
+
+ test('recognizes Nightwatch testing skills in resumes and jobs', () => {
+  for (const [name, expected] of [['Nightwatch', true], ['NIGHTWATCH', true], ['Night watch', true], ['MyNightwatch', false], ['NightwatchExtra', false]]) {
+    const description = `岗位要求：熟悉 ${name}，负责自动化测试。`;
+    assert.equal(parseResumeText(description).skills.includes('Nightwatch'), expected);
+    assert.equal(analyzeJobDescription({ title: '测试工程师', description }).tags.includes('Nightwatch'), expected);
+  }
+});
