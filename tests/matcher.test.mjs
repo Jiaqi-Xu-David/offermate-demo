@@ -4426,3 +4426,11 @@ test('recognizes Stencil frontend tooling in resumes and jobs', () => {
     assert.equal(analyzeJobDescription({ title: '测试工程师', description }).tags.includes('TestCafe'), expected);
   }
 });
+
+ test('recognizes Appium mobile testing skills in resumes and jobs', () => {
+  for (const [name, expected] of [['Appium', true], ['APPIUM', true], ['App ium', true], ['MyAppium', false], ['AppiumExtra', false]]) {
+    const description = `岗位要求：熟悉 ${name}，负责移动应用自动化测试。`;
+    assert.equal(parseResumeText(description).skills.includes('Appium'), expected);
+    assert.equal(analyzeJobDescription({ title: '测试工程师', description }).tags.includes('Appium'), expected);
+  }
+});
