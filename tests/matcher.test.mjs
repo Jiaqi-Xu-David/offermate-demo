@@ -4442,3 +4442,11 @@ test('recognizes Detox mobile testing skills in resumes and jobs', () => {
     assert.equal(analyzeJobDescription({ title: '测试工程师', description }).tags.includes('Detox'), expected);
   }
 });
+
+test('recognizes Robot Framework testing skills in resumes and jobs', () => {
+  for (const [name, expected] of [['Robot Framework', true], ['ROBOT FRAMEWORK', true], ['RobotFramework', true], ['Robot Frame work', true], ['MyRobotFramework', false], ['RobotFrameworkExtra', false], ['Robot', false]]) {
+    const description = `岗位要求：熟悉 ${name}，负责验收自动化测试。`;
+    assert.equal(parseResumeText(description).skills.includes('Robot Framework'), expected);
+    assert.equal(analyzeJobDescription({ title: '测试工程师', description }).tags.includes('Robot Framework'), expected);
+  }
+});
