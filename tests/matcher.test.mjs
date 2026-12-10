@@ -4458,3 +4458,11 @@ test('recognizes JMeter performance testing skills in resumes and jobs', () => {
     assert.equal(analyzeJobDescription({ title: '性能测试工程师', description }).tags.includes('JMeter'), expected);
   }
 });
+
+test('recognizes Gatling performance testing skills in resumes and jobs', () => {
+  for (const [name, expected] of [['Gatling', true], ['GATLING', true], ['Gat ling', true], ['MyGatling', false], ['GatlingExtra', false]]) {
+    const description = `岗位要求：熟悉 ${name}，负责服务负载测试。`;
+    assert.equal(parseResumeText(description).skills.includes('Gatling'), expected);
+    assert.equal(analyzeJobDescription({ title: '性能测试工程师', description }).tags.includes('Gatling'), expected);
+  }
+});
