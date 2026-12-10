@@ -4466,3 +4466,11 @@ test('recognizes Gatling performance testing skills in resumes and jobs', () => 
     assert.equal(analyzeJobDescription({ title: '性能测试工程师', description }).tags.includes('Gatling'), expected);
   }
 });
+
+test('recognizes Locust performance testing skills in resumes and jobs', () => {
+  for (const [name, expected] of [['Locust', true], ['LOCUST', true], ['Lo cust', true], ['MyLocust', false], ['LocustExtra', false]]) {
+    const description = `岗位要求：熟悉 ${name}，负责分布式压力测试。`;
+    assert.equal(parseResumeText(description).skills.includes('Locust'), expected);
+    assert.equal(analyzeJobDescription({ title: '性能测试工程师', description }).tags.includes('Locust'), expected);
+  }
+});
