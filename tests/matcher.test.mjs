@@ -4450,3 +4450,11 @@ test('recognizes Robot Framework testing skills in resumes and jobs', () => {
     assert.equal(analyzeJobDescription({ title: '测试工程师', description }).tags.includes('Robot Framework'), expected);
   }
 });
+
+test('recognizes JMeter performance testing skills in resumes and jobs', () => {
+  for (const [name, expected] of [['JMeter', true], ['JMETER', true], ['J Meter', true], ['MyJMeter', false], ['JMeterExtra', false]]) {
+    const description = `岗位要求：熟悉 ${name}，负责接口压力测试。`;
+    assert.equal(parseResumeText(description).skills.includes('JMeter'), expected);
+    assert.equal(analyzeJobDescription({ title: '性能测试工程师', description }).tags.includes('JMeter'), expected);
+  }
+});
