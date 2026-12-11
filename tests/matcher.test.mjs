@@ -4474,3 +4474,11 @@ test('recognizes Locust performance testing skills in resumes and jobs', () => {
     assert.equal(analyzeJobDescription({ title: '性能测试工程师', description }).tags.includes('Locust'), expected);
   }
 });
+
+test('recognizes WireMock API testing skills in resumes and jobs', () => {
+  for (const [name, expected] of [['WireMock', true], ['WIREMOCK', true], ['Wire Mock', true], ['MyWireMock', false], ['WireMockExtra', false]]) {
+    const description = `岗位要求：熟悉 ${name}，负责接口模拟测试。`;
+    assert.equal(parseResumeText(description).skills.includes('WireMock'), expected);
+    assert.equal(analyzeJobDescription({ title: '测试工程师', description }).tags.includes('WireMock'), expected);
+  }
+});
