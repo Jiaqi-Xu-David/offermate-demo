@@ -4490,3 +4490,11 @@ test('recognizes Cucumber acceptance testing skills in resumes and jobs', () => 
     assert.equal(analyzeJobDescription({ title: '测试工程师', description }).tags.includes('Cucumber'), expected);
   }
 });
+
+test('recognizes SpecFlow acceptance testing skills in resumes and jobs', () => {
+  for (const [name, expected] of [['SpecFlow', true], ['SPECFLOW', true], ['Spec Flow', true], ['MySpecFlow', false], ['SpecFlowExtra', false]]) {
+    const description = `岗位要求：熟悉 ${name}，负责自动化验收测试。`;
+    assert.equal(parseResumeText(description).skills.includes('SpecFlow'), expected);
+    assert.equal(analyzeJobDescription({ title: '测试工程师', description }).tags.includes('SpecFlow'), expected);
+  }
+});
