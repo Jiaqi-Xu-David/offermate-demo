@@ -4482,3 +4482,11 @@ test('recognizes WireMock API testing skills in resumes and jobs', () => {
     assert.equal(analyzeJobDescription({ title: '测试工程师', description }).tags.includes('WireMock'), expected);
   }
 });
+
+test('recognizes Cucumber acceptance testing skills in resumes and jobs', () => {
+  for (const [name, expected] of [['Cucumber', true], ['CUCUMBER', true], ['Cucum ber', true], ['MyCucumber', false], ['CucumberExtra', false]]) {
+    const description = `岗位要求：熟悉 ${name}，负责行为驱动验收测试。`;
+    assert.equal(parseResumeText(description).skills.includes('Cucumber'), expected);
+    assert.equal(analyzeJobDescription({ title: '测试工程师', description }).tags.includes('Cucumber'), expected);
+  }
+});
