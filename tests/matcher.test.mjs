@@ -4506,3 +4506,11 @@ test('recognizes Chai assertion skills in resumes and jobs', () => {
     assert.equal(analyzeJobDescription({ title: '测试工程师', description }).tags.includes('Chai'), expected);
   }
 });
+
+test('recognizes Sinon test double skills in resumes and jobs', () => {
+  for (const [name, expected] of [['Sinon', true], ['SINON', true], ['Si non', true], ['MySinon', false], ['SinonExtra', false]]) {
+    const description = `岗位要求：熟悉 ${name}，负责测试桩与模拟对象开发。`;
+    assert.equal(parseResumeText(description).skills.includes('Sinon'), expected);
+    assert.equal(analyzeJobDescription({ title: '测试工程师', description }).tags.includes('Sinon'), expected);
+  }
+});
