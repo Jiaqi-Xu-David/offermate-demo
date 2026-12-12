@@ -4498,3 +4498,11 @@ test('recognizes SpecFlow acceptance testing skills in resumes and jobs', () => 
     assert.equal(analyzeJobDescription({ title: '测试工程师', description }).tags.includes('SpecFlow'), expected);
   }
 });
+
+test('recognizes Chai assertion skills in resumes and jobs', () => {
+  for (const [name, expected] of [['Chai', true], ['CHAI', true], ['Ch ai', true], ['MyChai', false], ['ChaiExtra', false], ['Chain', false]]) {
+    const description = `岗位要求：熟悉 ${name}，负责接口断言测试。`;
+    assert.equal(parseResumeText(description).skills.includes('Chai'), expected);
+    assert.equal(analyzeJobDescription({ title: '测试工程师', description }).tags.includes('Chai'), expected);
+  }
+});
