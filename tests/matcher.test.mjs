@@ -4514,3 +4514,11 @@ test('recognizes Sinon test double skills in resumes and jobs', () => {
     assert.equal(analyzeJobDescription({ title: '测试工程师', description }).tags.includes('Sinon'), expected);
   }
 });
+
+test('recognizes Supertest HTTP testing skills in resumes and jobs', () => {
+  for (const [name, expected] of [['Supertest', true], ['SUPERTEST', true], ['Super test', true], ['MySupertest', false], ['SupertestExtra', false]]) {
+    const description = `岗位要求：熟悉 ${name}，负责 HTTP 接口集成测试。`;
+    assert.equal(parseResumeText(description).skills.includes('Supertest'), expected);
+    assert.equal(analyzeJobDescription({ title: '测试工程师', description }).tags.includes('Supertest'), expected);
+  }
+});
