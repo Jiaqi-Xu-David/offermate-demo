@@ -4538,3 +4538,11 @@ test('recognizes xUnit testing skills in resumes and jobs', () => {
     assert.equal(analyzeJobDescription({ title: '测试工程师', description }).tags.includes('xUnit'), expected);
   }
 });
+
+test('recognizes MSTest testing skills in resumes and jobs', () => {
+  for (const [name, expected] of [['MSTest', true], ['MSTEST', true], ['MS Test', true], ['MyMSTest', false], ['MSTestExtra', false]]) {
+    const description = `岗位要求：熟悉 ${name}，负责 .NET 测试用例开发。`;
+    assert.equal(parseResumeText(description).skills.includes('MSTest'), expected);
+    assert.equal(analyzeJobDescription({ title: '测试工程师', description }).tags.includes('MSTest'), expected);
+  }
+});
