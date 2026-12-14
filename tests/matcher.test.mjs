@@ -4546,3 +4546,11 @@ test('recognizes MSTest testing skills in resumes and jobs', () => {
     assert.equal(analyzeJobDescription({ title: '测试工程师', description }).tags.includes('MSTest'), expected);
   }
 });
+
+test('recognizes PHPUnit testing skills in resumes and jobs', () => {
+  for (const [name, expected] of [['PHPUnit', true], ['phpunit', true], ['PHP Unit', true], ['MyPHPUnit', false], ['PHPUnitExtra', false]]) {
+    const description = `岗位要求：熟悉 ${name}，负责 PHP 单元测试。`;
+    assert.equal(parseResumeText(description).skills.includes('PHPUnit'), expected);
+    assert.equal(analyzeJobDescription({ title: 'PHP 测试工程师', description }).tags.includes('PHPUnit'), expected);
+  }
+});
