@@ -4554,3 +4554,11 @@ test('recognizes PHPUnit testing skills in resumes and jobs', () => {
     assert.equal(analyzeJobDescription({ title: 'PHP 测试工程师', description }).tags.includes('PHPUnit'), expected);
   }
 });
+
+test('recognizes RSpec testing skills in resumes and jobs', () => {
+  for (const [name, expected] of [['RSpec', true], ['rspec', true], ['R Spec', true], ['MyRSpec', false], ['RSpecExtra', false]]) {
+    const description = `岗位要求：熟悉 ${name}，负责 Ruby 单元测试。`;
+    assert.equal(parseResumeText(description).skills.includes('RSpec'), expected);
+    assert.equal(analyzeJobDescription({ title: 'Ruby 测试工程师', description }).tags.includes('RSpec'), expected);
+  }
+});
