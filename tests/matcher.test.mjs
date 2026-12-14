@@ -4562,3 +4562,11 @@ test('recognizes RSpec testing skills in resumes and jobs', () => {
     assert.equal(analyzeJobDescription({ title: 'Ruby 测试工程师', description }).tags.includes('RSpec'), expected);
   }
 });
+
+test('recognizes Capybara testing skills in resumes and jobs', () => {
+  for (const [name, expected] of [['Capybara', true], ['CAPYBARA', true], ['Capy bara', true], ['MyCapybara', false], ['CapybaraExtra', false]]) {
+    const description = `岗位要求：熟悉 ${name}，负责 Ruby 网页验收测试。`;
+    assert.equal(parseResumeText(description).skills.includes('Capybara'), expected);
+    assert.equal(analyzeJobDescription({ title: 'Ruby 测试工程师', description }).tags.includes('Capybara'), expected);
+  }
+});
