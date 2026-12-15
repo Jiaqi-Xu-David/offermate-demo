@@ -4578,3 +4578,11 @@ test('recognizes Spock testing skills in resumes and jobs', () => {
     assert.equal(analyzeJobDescription({ title: '测试工程师', description }).tags.includes('Spock'), expected);
   }
 });
+
+test('recognizes ScalaTest testing skills in resumes and jobs', () => {
+  for (const [name, expected] of [['ScalaTest', true], ['SCALATEST', true], ['Scala Test', true], ['MyScalaTest', false], ['ScalaTestExtra', false]]) {
+    const description = `岗位要求：熟悉 ${name}，负责 Scala 单元测试。`;
+    assert.equal(parseResumeText(description).skills.includes('ScalaTest'), expected);
+    assert.equal(analyzeJobDescription({ title: 'Scala 测试工程师', description }).tags.includes('ScalaTest'), expected);
+  }
+});
