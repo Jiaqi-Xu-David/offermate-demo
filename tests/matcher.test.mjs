@@ -4570,3 +4570,11 @@ test('recognizes Capybara testing skills in resumes and jobs', () => {
     assert.equal(analyzeJobDescription({ title: 'Ruby 测试工程师', description }).tags.includes('Capybara'), expected);
   }
 });
+
+test('recognizes Spock testing skills in resumes and jobs', () => {
+  for (const [name, expected] of [['Spock', true], ['SPOCK', true], ['Spo ck', true], ['MySpock', false], ['SpockExtra', false]]) {
+    const description = `岗位要求：熟悉 ${name}，负责 Groovy 自动化测试。`;
+    assert.equal(parseResumeText(description).skills.includes('Spock'), expected);
+    assert.equal(analyzeJobDescription({ title: '测试工程师', description }).tags.includes('Spock'), expected);
+  }
+});
