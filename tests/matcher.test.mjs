@@ -4602,3 +4602,11 @@ test('recognizes MockK testing skills in resumes and jobs', () => {
     assert.equal(analyzeJobDescription({ title: '测试工程师', description }).tags.includes('MockK'), expected);
   }
 });
+
+test('recognizes Robolectric testing skills in resumes and jobs', () => {
+  for (const [name, expected] of [['Robolectric', true], ['ROBOLECTRIC', true], ['Robo lectric', true], ['MyRobolectric', false], ['RobolectricExtra', false]]) {
+    const description = `岗位要求：熟悉 ${name}，负责 Android 自动化测试。`;
+    assert.equal(parseResumeText(description).skills.includes('Robolectric'), expected);
+    assert.equal(analyzeJobDescription({ title: '测试工程师', description }).tags.includes('Robolectric'), expected);
+  }
+});
