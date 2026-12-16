@@ -4610,3 +4610,11 @@ test('recognizes Robolectric testing skills in resumes and jobs', () => {
     assert.equal(analyzeJobDescription({ title: '测试工程师', description }).tags.includes('Robolectric'), expected);
   }
 });
+
+test('recognizes Awaitility testing skills in resumes and jobs', () => {
+  for (const [name, expected] of [['Awaitility', true], ['AWAITILITY', true], ['Await ility', true], ['MyAwaitility', false], ['AwaitilityExtra', false]]) {
+    const description = `岗位要求：熟悉 ${name}，负责 Java 自动化测试。`;
+    assert.equal(parseResumeText(description).skills.includes('Awaitility'), expected);
+    assert.equal(analyzeJobDescription({ title: '测试工程师', description }).tags.includes('Awaitility'), expected);
+  }
+});
