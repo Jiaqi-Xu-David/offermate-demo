@@ -4594,3 +4594,11 @@ test('recognizes Kotest testing skills in resumes and jobs', () => {
     assert.equal(analyzeJobDescription({ title: 'Kotlin 测试工程师', description }).tags.includes('Kotest'), expected);
   }
 });
+
+test('recognizes MockK testing skills in resumes and jobs', () => {
+  for (const [name, expected] of [['MockK', true], ['MOCKK', true], ['Mock K', true], ['MyMockK', false], ['MockKExtra', false]]) {
+    const description = `岗位要求：熟悉 ${name}，负责 Kotlin 自动化测试。`;
+    assert.equal(parseResumeText(description).skills.includes('MockK'), expected);
+    assert.equal(analyzeJobDescription({ title: '测试工程师', description }).tags.includes('MockK'), expected);
+  }
+});
