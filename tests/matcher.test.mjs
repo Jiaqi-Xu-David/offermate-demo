@@ -4634,3 +4634,11 @@ test('recognizes Hamcrest testing skills in resumes and jobs', () => {
     assert.equal(analyzeJobDescription({ title: 'Java 测试工程师', description }).tags.includes('Hamcrest'), expected);
   }
 });
+
+test('recognizes EasyMock testing skills in resumes and jobs', () => {
+  for (const [name, expected] of [['EasyMock', true], ['EASYMOCK', true], ['Easy Mock', true], ['MyEasyMock', false], ['EasyMockExtra', false]]) {
+    const description = `岗位要求：熟悉 ${name}，负责 Java 自动化测试。`;
+    assert.equal(parseResumeText(description).skills.includes('EasyMock'), expected);
+    assert.equal(analyzeJobDescription({ title: 'Java 测试工程师', description }).tags.includes('EasyMock'), expected);
+  }
+});
