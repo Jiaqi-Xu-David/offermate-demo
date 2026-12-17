@@ -4618,3 +4618,11 @@ test('recognizes Awaitility testing skills in resumes and jobs', () => {
     assert.equal(analyzeJobDescription({ title: '测试工程师', description }).tags.includes('Awaitility'), expected);
   }
 });
+
+test('recognizes AssertJ testing skills in resumes and jobs', () => {
+  for (const [name, expected] of [['AssertJ', true], ['ASSERTJ', true], ['Assert J', true], ['MyAssertJ', false], ['AssertJExtra', false]]) {
+    const description = `岗位要求：熟悉 ${name}，负责 Java 自动化测试。`;
+    assert.equal(parseResumeText(description).skills.includes('AssertJ'), expected);
+    assert.equal(analyzeJobDescription({ title: 'Java 测试工程师', description }).tags.includes('AssertJ'), expected);
+  }
+});
