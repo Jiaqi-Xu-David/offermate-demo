@@ -4642,3 +4642,11 @@ test('recognizes EasyMock testing skills in resumes and jobs', () => {
     assert.equal(analyzeJobDescription({ title: 'Java 测试工程师', description }).tags.includes('EasyMock'), expected);
   }
 });
+
+test('recognizes MockWebServer service testing skills in resumes and jobs', () => {
+  for (const [name, expected] of [['MockWebServer', true], ['MOCKWEBSERVER', true], ['Mock Web Server', true], ['MyMockWebServer', false], ['MockWebServerExtra', false]]) {
+    const description = `岗位要求：熟悉 ${name}，负责服务接口自动化测试。`;
+    assert.equal(parseResumeText(description).skills.includes('MockWebServer'), expected);
+    assert.equal(analyzeJobDescription({ title: '接口测试工程师', description }).tags.includes('MockWebServer'), expected);
+  }
+});
