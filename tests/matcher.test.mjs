@@ -4658,3 +4658,11 @@ test('recognizes Pact service testing skills in resumes and jobs', () => {
     assert.equal(analyzeJobDescription({ title: '接口测试工程师', description }).tags.includes('Pact'), expected);
   }
 });
+
+test('recognizes REST Assured service testing skills in resumes and jobs', () => {
+  for (const [name, expected] of [['REST Assured', true], ['REST ASSURED', true], ['RestAssured', true], ['MyREST Assured', false], ['REST AssuredExtra', false]]) {
+    const description = `岗位要求：熟悉 ${name}，负责服务接口自动化测试。`;
+    assert.equal(parseResumeText(description).skills.includes('REST Assured'), expected);
+    assert.equal(analyzeJobDescription({ title: '接口测试工程师', description }).tags.includes('REST Assured'), expected);
+  }
+});
