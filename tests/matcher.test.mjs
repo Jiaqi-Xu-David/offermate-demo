@@ -4650,3 +4650,11 @@ test('recognizes MockWebServer service testing skills in resumes and jobs', () =
     assert.equal(analyzeJobDescription({ title: '接口测试工程师', description }).tags.includes('MockWebServer'), expected);
   }
 });
+
+test('recognizes Pact service testing skills in resumes and jobs', () => {
+  for (const [name, expected] of [['Pact', true], ['PACT', true], ['Pact.io', true], ['MyPact', false], ['PactExtra', false]]) {
+    const description = `岗位要求：熟悉 ${name}，负责服务接口自动化测试。`;
+    assert.equal(parseResumeText(description).skills.includes('Pact'), expected);
+    assert.equal(analyzeJobDescription({ title: '接口测试工程师', description }).tags.includes('Pact'), expected);
+  }
+});
