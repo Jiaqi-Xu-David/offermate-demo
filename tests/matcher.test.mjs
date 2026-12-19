@@ -2616,6 +2616,23 @@ test('job detail fetch distinguishes success, not-found, and error states', asyn
   assert.equal(emptyId.status, 'not-found');
 });
 
+test('job detail requests time out during both fetching and body reading', async () => {
+  for (const stage of ['fetch', 'json']) {
+    const stall = (signal) => new Promise((_resolve, reject) => {
+      assert.ok(signal, 'job detail fetch must receive an AbortSignal');
+      signal.addEventListener('abort', () => reject(signal.reason), { once: true });
+    });
+    let signalPassed;
+    const result = await fetchJobDetails(async (_path, { signal }) => {
+      signalPassed = signal;
+      if (stage === 'fetch') return stall(signal);
+      return { ok: true, json: () => stall(signal) };
+    }, 'j1', undefined, { timeoutMs: 5 });
+    assert.equal(signalPassed?.aborted, true, stage);
+    assert.deepEqual(result, { status: 'error' }, stage);
+  }
+});
+
 test('job detail page never falls back to another job on failure', async () => {
   const jobDetailJs = await readFile(new URL('../src/job-detail.js', import.meta.url), 'utf8');
   const appJs = await readFile(new URL('../src/app.js', import.meta.url), 'utf8');
