@@ -1,9 +1,11 @@
+const cancelledMessage = '请求已取消，当前输入仍保留在页面中。';
+
 export async function apiRequest(path, options = {}) {
   const { timeoutMs = 90_000, signal: externalSignal, ...requestOptions } = options;
+  if (externalSignal?.aborted) throw new Error(cancelledMessage);
   const controller = new AbortController();
   const cancel = () => controller.abort();
-  if (externalSignal?.aborted) cancel();
-  else externalSignal?.addEventListener('abort', cancel, { once: true });
+  externalSignal?.addEventListener('abort', cancel, { once: true });
   const timeout = setTimeout(cancel, timeoutMs);
   try {
     let response;
@@ -26,7 +28,7 @@ export async function apiRequest(path, options = {}) {
         else throw error;
       }
     } catch (error) {
-      if (externalSignal?.aborted) throw new Error('请求已取消，当前输入仍保留在页面中。');
+      if (externalSignal?.aborted) throw new Error(cancelledMessage);
       if (controller.signal.aborted || error.name === 'AbortError') {
         throw new Error('请求超时，请检查网络后重试；当前输入仍保留在页面中。');
       }

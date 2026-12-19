@@ -50,3 +50,11 @@ test('explicit cancellation is distinct from a timeout', async (t) => {
   });
   await assert.rejects(apiRequest('/api/jobs', { signal: controller.signal }), /请求已取消/);
 });
+
+test('already cancelled requests do not start a network operation', async (t) => {
+  const controller = new AbortController();
+  controller.abort();
+  const fetchMock = t.mock.method(globalThis, 'fetch', async () => Response.json({ jobs: [] }));
+  await assert.rejects(apiRequest('/api/jobs', { signal: controller.signal }), /请求已取消/);
+  assert.equal(fetchMock.mock.callCount(), 0);
+});
