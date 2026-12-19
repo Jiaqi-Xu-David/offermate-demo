@@ -86,7 +86,6 @@ function normalizeOcrText(text) {
     .replace(/[\u000B\u0085\u2028]/g, '\n')
     .replace(/\u2029/g, '\n\n')
     .replace(/[ \t]+\n/g, '\n')
-    .replace(/\n{3,}/g, '\n\n')
     .replace(/[ \t]{2,}/g, ' ')
     .trim();
   const lines = normalized.split('\n');
@@ -122,7 +121,7 @@ function normalizeOcrText(text) {
   ) {
     lines.shift();
   }
-  return lines.filter((line) => !isPageMarkerLine(line)).join('\n').trim();
+  return lines.filter((line) => !isPageMarkerLine(line)).join('\n').replace(/\n{3,}/g, '\n\n').trim();
 }
 
 function extractOutputText(payload) {

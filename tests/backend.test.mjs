@@ -2738,3 +2738,14 @@ test('downloads resumes with malformed Unicode filenames without throwing', () =
   const emojiHeader = buildDownloadContentDisposition('简历😀.pdf');
   assert.match(emojiHeader, /%F0%9F%98%80.pdf$/);
 });
+
+test('keeps one paragraph break after removing OCR page markers', async () => {
+  const text = await extractResumeTextWithOpenAI(
+    { OPENAI_API_KEY: 'openai-test-key' },
+    { bytes: new Uint8Array([0x25]), fileName: 'resume.pdf', mimeType: 'application/pdf' },
+    { fetchImpl: async () => Response.json({
+      output_text: '姓名：林娜\n\n第１页／共２页\n\n项目：２０２６ 数据分析\n作品：第１页为图表\n\n第２页／共２页',
+    }) },
+  );
+  assert.equal(text, '姓名：林娜\n\n项目：２０２６ 数据分析\n作品：第１页为图表');
+});
