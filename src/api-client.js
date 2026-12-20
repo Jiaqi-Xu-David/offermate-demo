@@ -11,14 +11,16 @@ export async function apiRequest(path, options = {}) {
     let response;
     let payload;
     try {
+      let headers = options.headers;
+      if (!(options.body instanceof FormData)) {
+        headers = new Headers(headers);
+        if (!headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
+      }
       response = await fetch(path, {
         credentials: 'same-origin',
         ...requestOptions,
         signal: controller.signal,
-        headers: options.body instanceof FormData ? options.headers : {
-          'Content-Type': 'application/json',
-          ...(options.headers ?? {}),
-        },
+        headers,
       });
       try {
         payload = await response.json();

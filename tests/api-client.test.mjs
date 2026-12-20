@@ -58,3 +58,16 @@ test('already cancelled requests do not start a network operation', async (t) =>
   await assert.rejects(apiRequest('/api/jobs', { signal: controller.signal }), /请求已取消/);
   assert.equal(fetchMock.mock.callCount(), 0);
 });
+
+test('JSON requests preserve standard Headers and explicit content types', async (t) => {
+  const received = [];
+  t.mock.method(globalThis, 'fetch', async (_path, options) => {
+    received.push(new Headers(options.headers));
+    return Response.json({ ok: true });
+  });
+  await apiRequest('/api/jobs', { headers: new Headers({ Accept: 'application/json' }) });
+  await apiRequest('/api/jobs', { method: 'POST', body: '{}', headers: [['content-type', 'application/custom+json']] });
+  assert.equal(received[0].get('accept'), 'application/json');
+  assert.equal(received[0].get('content-type'), 'application/json');
+  assert.equal(received[1].get('content-type'), 'application/custom+json');
+});
