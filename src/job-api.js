@@ -1,12 +1,13 @@
 export async function fetchJobDetails(fetchImpl, jobId, baseUrl = '/api/jobs/', { timeoutMs = 15_000 } = {}) {
-  if (!jobId) {
+  const requestedId = String(jobId ?? '').trim();
+  if (!requestedId) {
     return { status: 'not-found' };
   }
 
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    const response = await fetchImpl(`${baseUrl}${encodeURIComponent(jobId)}`, {
+    const response = await fetchImpl(`${baseUrl}${encodeURIComponent(requestedId)}`, {
       credentials: 'same-origin',
       signal: controller.signal,
     });
@@ -21,6 +22,7 @@ export async function fetchJobDetails(fetchImpl, jobId, baseUrl = '/api/jobs/', 
     if (!payload?.job) {
       return { status: 'not-found' };
     }
+    if (payload.job.id !== requestedId) return { status: 'error' };
     return { status: 'success', job: payload.job };
   } catch {
     return { status: 'error' };
