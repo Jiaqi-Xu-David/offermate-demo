@@ -88,7 +88,7 @@ function normalizeOcrText(text) {
     .replace(/[ \t]+\n/g, '\n')
     .replace(/[ \t]{2,}/g, ' ')
     .trim();
-  const lines = normalized.split('\n');
+  const lines = normalized.split('\n').filter((line) => !isPageMarkerLine(line));
   const cleanedLine = (line) => line.trim().replace(/^[-*•\d.)\s]+/, '');
   const normalizedLine = (line) => cleanedLine(line).replace(/[’']/g, "'");
   const normalizedWrapperLine = (line) =>
@@ -117,11 +117,11 @@ function normalizeOcrText(text) {
     );
   while (
     lines.length > 0 &&
-    (isWrapperLine(lines[0]) || isPrefaceLine(lines[0]))
+    (!lines[0].trim() || isWrapperLine(lines[0]) || isPrefaceLine(lines[0]))
   ) {
     lines.shift();
   }
-  return lines.filter((line) => !isPageMarkerLine(line)).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+  return lines.join('\n').replace(/\n{3,}/g, '\n\n').trim();
 }
 
 function extractOutputText(payload) {
