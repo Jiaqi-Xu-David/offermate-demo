@@ -80,6 +80,10 @@ function renderSummary(job) {
 }
 
 function renderArrangements(job) {
+  if (job.source === 'hr') {
+    elements.arrangements.append(createLabelValue('p', '工作安排', '以招聘方发布的岗位描述为准。'));
+    return;
+  }
   [
     ['面向对象', '2026 届本科及硕士在校生'],
     ['实习周期', '每周不少于 4 天，连续 3 个月及以上'],

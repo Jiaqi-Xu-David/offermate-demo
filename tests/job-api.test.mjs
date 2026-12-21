@@ -9,3 +9,9 @@ test('job details never display a different vacancy than the one requested', asy
   const job = { id: 'target-job', title: '岗位详情' };
   assert.deepEqual(await fetchJobDetails(fetchJob(job), ' target-job '), { status: 'success', job });
 });
+
+test('HR listings do not inherit the demo internship schedule', async () => {
+  const { default: fs } = await import('node:fs/promises');
+  const source = await fs.readFile(new URL('../src/job-detail.js', import.meta.url), 'utf8');
+  assert.match(source, /if \(job\.source === 'hr'\) \{\s*elements\.arrangements\.append\(createLabelValue\('p', '工作安排', '以招聘方发布的岗位描述为准。'\)\);\s*return;/);
+});
