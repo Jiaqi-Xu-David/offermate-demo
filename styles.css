@@ -2508,11 +2508,8 @@ ol {
   margin-bottom: 18px;
 }
 
-.job-detail-status {
-  margin-bottom: 18px;
-}
-
 .job-detail-status-card {
+  margin-bottom: 18px;
   border: 1px solid var(--line);
   border-radius: 8px;
   padding: 22px;

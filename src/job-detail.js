@@ -133,13 +133,12 @@ function showStatus(message, kind = 'info') {
   copy.textContent = message.copy;
   content.append(title, copy);
   elements.status.append(content);
-  elements.status.hidden = false;
   elements.hero.hidden = true;
   elements.layout.hidden = true;
 }
 
 function showJob() {
-  elements.status.hidden = true;
+  elements.status.replaceChildren();
   elements.hero.hidden = false;
   elements.layout.hidden = false;
 }
