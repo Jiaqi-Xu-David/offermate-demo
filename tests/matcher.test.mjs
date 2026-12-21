@@ -2591,11 +2591,13 @@ test('job detail fetch distinguishes success, not-found, and error states', asyn
   );
   assert.equal(notFound.status, 'not-found');
 
-  const emptyPayload = await fetchJobDetails(
-    async () => new Response(JSON.stringify({}), { status: 200 }),
-    'missing',
-  );
-  assert.equal(emptyPayload.status, 'not-found');
+  for (const malformedPayload of [{}, { job: null }]) {
+    const invalidResponse = await fetchJobDetails(
+      async () => Response.json(malformedPayload),
+      'j1',
+    );
+    assert.equal(invalidResponse.status, 'error', 'only an HTTP 404 means a requested job is gone');
+  }
 
   const serverError = await fetchJobDetails(
     async () => new Response('oops', { status: 500 }),

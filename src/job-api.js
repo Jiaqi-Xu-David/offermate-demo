@@ -19,10 +19,7 @@ export async function fetchJobDetails(fetchImpl, jobId, baseUrl = '/api/jobs/', 
     }
 
     const payload = await response.json();
-    if (!payload?.job) {
-      return { status: 'not-found' };
-    }
-    if (payload.job.id !== requestedId) return { status: 'error' };
+    if (payload?.job?.id !== requestedId) return { status: 'error' };
     return { status: 'success', job: payload.job };
   } catch {
     return { status: 'error' };
