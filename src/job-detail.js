@@ -107,7 +107,8 @@ function renderNiceToHave(container, tags) {
 
 function renderJob(job) {
   elements.company.textContent = job.company;
-  elements.companySubtitle.textContent = `${COMPANY.subtitle} · 官方招聘信息`;
+  const isHrListing = job.source === 'hr';
+  elements.companySubtitle.textContent = isHrListing ? '招聘方发布的岗位' : `${COMPANY.subtitle} · 官方招聘信息`;
   elements.title.textContent = job.title;
   elements.meta.textContent = `${job.company} · ${job.city} · ${job.salary}`;
   elements.description.textContent = job.description;
@@ -116,7 +117,7 @@ function renderJob(job) {
   renderNiceToHave(elements.niceToHave, job.niceToHave);
   renderSummary(job);
   renderArrangements(job);
-  renderList(elements.applyNotes, [
+  renderList(elements.applyNotes, isHrListing ? ['投递材料与流程以招聘方发布的岗位描述为准。'] : [
     '请提交一页中文简历，PDF 格式优先。',
     '邮件标题建议使用：姓名-学校-岗位名称-每周可实习天数。',
     '如有作品集、项目报告或数据分析案例，可随简历一并附上。',

@@ -27,3 +27,20 @@ test('job status announcements have a live container before any content is inser
   assert.doesNotMatch(script, /elements\.status\.hidden/);
   assert.match(script, /function showJob\(\) \{\s*elements\.status\.replaceChildren\(\);/);
 });
+
+test('HR vacancy details keep employer-specific application directions separate from the demo', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const source = await readFile(new URL('../src/job-detail.js', import.meta.url), 'utf8');
+  const body = source.slice(source.indexOf('function renderJob(job)'), source.indexOf('\nfunction showStatus('));
+  const keys = ['company', 'companySubtitle', 'title', 'meta', 'description', 'responsibilities', 'requirements', 'niceToHave', 'applyNotes'];
+  const elements = Object.fromEntries(keys.map((key) => [key, {}]));
+  const render = new Function('elements', 'COMPANY', 'renderList', 'buildRequirementItems', 'renderNiceToHave', 'renderSummary', 'renderArrangements', body + '; return renderJob;')(
+    elements, { subtitle: '示例公司' }, (target, items) => { target.items = items; }, () => [], () => {}, () => {}, () => {},
+  );
+  render({ source: 'hr', company: '某研究团队', title: '研发助理', city: '北京', salary: '面议', description: '岗位说明' });
+  assert.equal(elements.companySubtitle.textContent, '招聘方发布的岗位');
+  assert.deepEqual(elements.applyNotes.items, ['投递材料与流程以招聘方发布的岗位描述为准。']);
+  render({ source: 'seed', company: '示例公司' });
+  assert.match(elements.companySubtitle.textContent, /示例公司/);
+  assert.ok(elements.applyNotes.items.some((item) => item.includes('邮件标题')));
+});
