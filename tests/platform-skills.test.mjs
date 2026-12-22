@@ -9,3 +9,11 @@ test('recognizes Argo CD deployment skills without matching longer names', () =>
     assert.equal(analyzeJobDescription({ title: '平台工程师', description }).tags.includes('Argo CD'), expected, name);
   }
 });
+
+test('recognizes Kustomize configuration skills with OCR spacing and word boundaries', () => {
+  for (const [name, expected] of [['Kustomize', true], ['KUSTOMIZE', true], ['Kusto mize', true], ['MyKustomize', false], ['KustomizeExtra', false]]) {
+    const description = `使用 ${name} 管理 Kubernetes 配置与环境差异`;
+    assert.equal(parseResumeText(description).skills.includes('Kustomize'), expected, name);
+    assert.equal(analyzeJobDescription({ title: '云平台工程师', description }).tags.includes('Kustomize'), expected, name);
+  }
+});
