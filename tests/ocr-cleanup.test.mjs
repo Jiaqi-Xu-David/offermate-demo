@@ -11,3 +11,13 @@ test('OCR skips page markers before its introductory lines without changing resu
   );
   assert.equal(text, '姓名：林娜\n\n项目：２０２６ 数据分析\n作品：第１页为图表');
 });
+
+test('OCR removes punctuated German page counters without deleting resume content', async () => {
+  const responseText = 'Seite １ von ２.\n\nName: Lea Weber\n\nProjekt: Seite 1 von 2. neu gestaltet\nS. ２ von ２．\nKenntnisse: Java, SQL';
+  const text = await extractResumeTextWithOpenAI(
+    { OPENAI_API_KEY: 'openai-test-key' },
+    { bytes: new Uint8Array([0x25]), fileName: 'lebenslauf.pdf', mimeType: 'application/pdf' },
+    { fetchImpl: async () => Response.json({ output_text: responseText }) },
+  );
+  assert.equal(text, 'Name: Lea Weber\n\nProjekt: Seite 1 von 2. neu gestaltet\nKenntnisse: Java, SQL');
+});
