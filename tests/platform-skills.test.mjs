@@ -17,3 +17,11 @@ test('recognizes Kustomize configuration skills with OCR spacing and word bounda
     assert.equal(analyzeJobDescription({ title: '云平台工程师', description }).tags.includes('Kustomize'), expected, name);
   }
 });
+
+test('recognizes Flux CD GitOps skills without matching unrelated flux words', () => {
+  for (const [name, expected] of [['Flux CD', true], ['FLUX CD', true], ['FluxCD', true], ['Flux', false], ['InfluxDB', false], ['MyFluxCD', false], ['FluxCDExtra', false]]) {
+    const description = `使用 ${name} 维护 Kubernetes GitOps 持续交付`;
+    assert.equal(parseResumeText(description).skills.includes('Flux CD'), expected, name);
+    assert.equal(analyzeJobDescription({ title: '平台工程师', description }).tags.includes('Flux CD'), expected, name);
+  }
+});
