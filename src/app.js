@@ -2139,24 +2139,26 @@ elements.resumeUploadForm.addEventListener('submit', async (event) => {
 
 elements.adminForm.addEventListener('submit', async (event) => {
   event.preventDefault();
-  try {
-    const payload = await apiRequest('/api/jobs', {
-      method: 'POST',
-      body: JSON.stringify({
-        title: elements.adminTitle.value,
-        city: elements.adminCity.value,
-        description: elements.adminDescription.value,
-      }),
-    });
-    const newJob = enrichJob(payload.job);
-    state.jobs = [newJob, ...state.jobs.filter((job) => job.id !== newJob.id)];
-    state.adminResult = `已添加「${newJob.title}」，抽取能力：${newJob.tags.join('、')}；薪资：${newJob.salary}。`;
-    render();
-    elements.adminDialog.close();
-  } catch (error) {
-    state.adminResult = error.message;
-    renderAdminJobs();
-  }
+  await withPendingForm(elements.adminForm, async () => {
+    try {
+      const payload = await apiRequest('/api/jobs', {
+        method: 'POST',
+        body: JSON.stringify({
+          title: elements.adminTitle.value,
+          city: elements.adminCity.value,
+          description: elements.adminDescription.value,
+        }),
+      });
+      const newJob = enrichJob(payload.job);
+      state.jobs = [newJob, ...state.jobs.filter((job) => job.id !== newJob.id)];
+      state.adminResult = `已添加「${newJob.title}」，抽取能力：${newJob.tags.join('、')}；薪资：${newJob.salary}。`;
+      render();
+      elements.adminDialog.close();
+    } catch (error) {
+      state.adminResult = error.message;
+      renderAdminJobs();
+    }
+  });
 });
 
 elements.accountUserForm.addEventListener('submit', async (event) => {
