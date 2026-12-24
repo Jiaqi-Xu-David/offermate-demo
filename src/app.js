@@ -2089,6 +2089,7 @@ elements.resumeFile.addEventListener('change', () => {
 });
 
 elements.sampleResumeButton.addEventListener('click', async () => {
+  if (elements.sampleResumeButton.disabled) return;
   setResumePending(true);
   try {
     await submitResumeText({
@@ -2105,6 +2106,7 @@ elements.sampleResumeButton.addEventListener('click', async () => {
 
 elements.resumeUploadForm.addEventListener('submit', async (event) => {
   event.preventDefault();
+  if (elements.resumeSubmitButton.disabled) return;
   const file = elements.resumeFile.files?.[0];
   if (!file) {
     state.parseStatus = '请先选择一份文本型 PDF 简历，或点击“使用示例简历”体验完整流程。';
