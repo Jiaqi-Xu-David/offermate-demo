@@ -25,3 +25,11 @@ test('recognizes Flux CD GitOps skills without matching unrelated flux words', (
     assert.equal(analyzeJobDescription({ title: '平台工程师', description }).tags.includes('Flux CD'), expected, name);
   }
 });
+
+test('recognizes Helm chart packaging skills without longer-word false matches', () => {
+  for (const [name, expected] of [['Helm', true], ['HELM', true], ['Helm Charts', true], ['He lm', true], ['Helmholtz', false], ['MyHelm', false], ['helmet', false]]) {
+    const description = `使用 ${name} 打包 Kubernetes 应用部署配置`;
+    assert.equal(parseResumeText(description).skills.includes('Helm'), expected, name);
+    assert.equal(analyzeJobDescription({ title: '云原生工程师', description }).tags.includes('Helm'), expected, name);
+  }
+});
