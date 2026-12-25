@@ -40,7 +40,7 @@ export async function apiRequest(path, options = {}) {
       const fallback = response.status === 404
         ? '当前页面没有连接后端接口。请用 Cloudflare Pages Functions 本地服务或线上部署地址打开。'
         : '请求失败，请稍后再试。';
-      throw new Error(typeof payload?.error === 'string' ? payload.error : fallback);
+      throw new Error(typeof payload?.error === 'string' && payload.error.trim() ? payload.error : fallback);
     }
     if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
       throw new Error('服务器响应格式异常，请稍后重试；当前输入仍保留在页面中。');

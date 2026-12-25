@@ -71,3 +71,12 @@ test('JSON requests preserve standard Headers and explicit content types', async
   assert.equal(received[0].get('content-type'), 'application/json');
   assert.equal(received[1].get('content-type'), 'application/custom+json');
 });
+
+test('blank server errors retain actionable feedback for login and API failures', async (t) => {
+  for (const error of ['', '  \n\t']) {
+    t.mock.method(globalThis, 'fetch', async () => Response.json({ error }, { status: 401 }));
+    await assert.rejects(apiRequest('/api/login'), /请求失败，请稍后再试/);
+  }
+  t.mock.method(globalThis, 'fetch', async () => Response.json({ error: ' ' }, { status: 404 }));
+  await assert.rejects(apiRequest('/api/jobs'), /没有连接后端接口/);
+});
