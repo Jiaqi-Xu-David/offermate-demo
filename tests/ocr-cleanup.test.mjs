@@ -31,3 +31,13 @@ test('OCR removes French page totals with terminal punctuation and retains proje
   );
   assert.equal(text, 'Nom : Camille Martin\n\nProjet : Page 1 sur 2. Refonte du site\nCompétences : Python, SQL');
 });
+
+test('OCR removes punctuated Spanish page counters while retaining Spanish project descriptions', async () => {
+  const responseText = 'Página １ de ２.\n\nNombre: Lucía García\n\nProyecto: Página 1 de 2. Diseño web\nPág.：２ de ２．\nHabilidades: Python, SQL';
+  const text = await extractResumeTextWithOpenAI(
+    { OPENAI_API_KEY: 'openai-test-key' },
+    { bytes: new Uint8Array([0x25]), fileName: 'cv.pdf', mimeType: 'application/pdf' },
+    { fetchImpl: async () => Response.json({ output_text: responseText }) },
+  );
+  assert.equal(text, 'Nombre: Lucía García\n\nProyecto: Página 1 de 2. Diseño web\nHabilidades: Python, SQL');
+});
