@@ -33,3 +33,11 @@ test('recognizes Helm chart packaging skills without longer-word false matches',
     assert.equal(analyzeJobDescription({ title: '云原生工程师', description }).tags.includes('Helm'), expected, name);
   }
 });
+
+test('recognizes cert-manager certificate automation skills with case and spacing variants', () => {
+  for (const [name, expected] of [['cert-manager', true], ['CERT-MANAGER', true], ['cert manager', true], ['MyCert-manager', false], ['cert-managerExtra', false]]) {
+    const description = `使用 ${name} 管理 Kubernetes TLS 证书`;
+    assert.equal(parseResumeText(description).skills.includes('cert-manager'), expected, name);
+    assert.equal(analyzeJobDescription({ title: '云平台工程师', description }).tags.includes('cert-manager'), expected, name);
+  }
+});
