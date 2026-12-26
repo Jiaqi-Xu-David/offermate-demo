@@ -44,3 +44,19 @@ test('HR vacancy details keep employer-specific application directions separate 
   assert.match(elements.companySubtitle.textContent, /示例公司/);
   assert.ok(elements.applyNotes.items.some((item) => item.includes('邮件标题')));
 });
+
+test('HR detail summary does not mislabel a permanent role as an internship', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const source = await readFile(new URL('../src/job-detail.js', import.meta.url), 'utf8');
+  const body = source.slice(source.indexOf('function renderSummary(job)'), source.indexOf('\nfunction renderArrangements('));
+  const entries = [];
+  const renderSummary = new Function('elements', 'createLabelValue', body + '; return renderSummary;')(
+    { summary: { append: (entry) => entries.push(entry) } },
+    (_tag, label, value) => [label, value],
+  );
+  renderSummary({ source: 'hr', company: '研发团队', city: '杭州', salary: '面议', title: '全职软件工程师' });
+  assert.deepEqual(entries.find(([label]) => label === '类型'), ['类型', '以招聘方岗位描述为准']);
+  entries.length = 0;
+  renderSummary({ source: 'seed' });
+  assert.deepEqual(entries.find(([label]) => label === '类型'), ['类型', '校园招聘岗位']);
+});

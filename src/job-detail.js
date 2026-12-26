@@ -73,7 +73,7 @@ function renderSummary(job) {
     ['公司', job.company],
     ['地点', job.city],
     ['薪资', job.salary],
-    ['类型', job.source === 'hr' ? '实习岗位' : '校园招聘岗位'],
+    ['类型', job.source === 'hr' ? '以招聘方岗位描述为准' : '校园招聘岗位'],
   ].forEach(([labelText, valueText]) => {
     elements.summary.append(createLabelValue('p', labelText, valueText));
   });
