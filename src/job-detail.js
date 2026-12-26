@@ -57,7 +57,9 @@ function buildRequirementItems(job) {
     .map((item) => `${item.name}${item.requiredLevel && item.requiredLevel !== '需具备' ? `（${item.requiredLevel}）` : ''}`);
 
   return [
-    `具备 ${hardSkills.length ? hardSkills.join('、') : job.tags.join('、')} 等岗位相关能力。`,
+    hardSkills.length || job.tags?.length
+      ? `具备 ${hardSkills.length ? hardSkills.join('、') : job.tags.join('、')} 等岗位相关能力。`
+      : '核心技能以招聘方岗位描述为准。',
     `能够参与 ${job.responsibilities.slice(0, 2).join('、')}，并稳定推进日常任务。`,
     (job.softSkills ?? []).length
       ? `具备 ${(job.softSkills ?? []).join('、')} 等协作素质。`

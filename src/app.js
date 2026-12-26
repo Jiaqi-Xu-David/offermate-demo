@@ -1037,7 +1037,7 @@ function createJobCard(analysis) {
   const requirementList = document.createElement('div');
   requirementList.className = 'job-signal-strip';
   [
-    ['核心', analysis.job.tags.slice(0, 3).join('、')],
+    ['核心', analysis.job.tags.slice(0, 3).join('、') || '待补充'],
     ['软技能', (analysis.job.softSkills ?? []).slice(0, 2).join('、') || '待补充'],
     ['语言', (analysis.job.languageRequirements ?? []).slice(0, 1).join('、') || '待补充'],
   ].forEach(([labelText, valueText]) => {
@@ -1101,7 +1101,7 @@ function createAdminJobItem(job) {
   const detailGrid = document.createElement('div');
   detailGrid.className = 'admin-job-detail-grid';
   [
-    ['核心技能', job.hardSkillRequirements?.map((skill) => `${skill.name}：${skill.requiredLevel}`).join('、') || job.tags.join('、')],
+    ['核心技能', job.hardSkillRequirements?.map((skill) => `${skill.name}：${skill.requiredLevel}`).join('、') || job.tags.join('、') || '待补充'],
     ['软技能', (job.softSkills ?? []).join('、') || '待补充'],
     ['语言', (job.languageRequirements ?? []).join('、') || '待补充'],
   ].forEach(([labelText, valueText]) => {

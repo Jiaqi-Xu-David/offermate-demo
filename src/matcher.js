@@ -2158,7 +2158,7 @@ function scoreLanguageDimension(profile, job) {
 export function getScoreBreakdown(profile, job) {
   const { matchedTags, matchedNiceToHave, cityMatch } = getMatchInputs(profile, job);
   const skillDetails = getSkillMatchDetails(profile, job);
-  const tagCount = Math.max((job.tags ?? []).length, 1);
+  const tagCount = (job.tags ?? []).length;
   const skillRawScore = skillDetails.reduce((sum, item) => sum + item.score, 0);
   const skillMaxScore = Math.max(skillDetails.length * 10, 1);
   const skillScore = scaleScore(skillRawScore, skillMaxScore, 50);
@@ -2176,7 +2176,7 @@ export function getScoreBreakdown(profile, job) {
       label: '硬技能匹配',
       points: skillScore,
       max: 50,
-      detail: `${matchedTags.length}/${tagCount} 个核心能力被简历覆盖；技能分项得分 ${skillRawScore}`,
+      detail: tagCount ? `${matchedTags.length}/${tagCount} 个核心能力被简历覆盖；技能分项得分 ${skillRawScore}` : 'JD 未明确可识别的核心技能，建议核实岗位描述。',
     },
     {
       label: '软技能匹配',
@@ -2518,14 +2518,14 @@ export function analyzeJobDescription({ title, city, description, company = COMP
       .filter(([keyword]) => sourceText.includes(keyword))
       .map(([, responsibility]) => responsibility),
   );
-  const niceToHave = unique([...extractKnownTerms(sourceText, INTEREST_DICTIONARY), '互联网']);
+  const niceToHave = extractKnownTerms(sourceText, INTEREST_DICTIONARY);
 
   return enrichJob({
     id: `admin-${Math.abs(hashText(sourceText))}`,
     title: title.trim() || '新增实习岗位',
     company,
     city: normalizeJobCityLabel(city) || inferJobCityFromText(sourceText) || '上海',
-    tags: (tags.length > 0 ? tags : ['SQL', '用户调研', '数据看板']).slice(0, 8),
+    tags: tags.slice(0, 8),
     responsibilities: (responsibilities.length > 0 ? responsibilities : ['岗位任务执行', '跨团队协作']).slice(0, 4),
     niceToHave: niceToHave.slice(0, 4),
     description,
