@@ -41,3 +41,13 @@ test('OCR removes punctuated Spanish page counters while retaining Spanish proje
   );
   assert.equal(text, 'Nombre: Lucía García\n\nProyecto: Página 1 de 2. Diseño web\nHabilidades: Python, SQL');
 });
+
+test('OCR removes punctuated Chinese page counters without changing project evidence', async () => {
+  const responseText = '第１頁，共３頁。\n\n姓名：李明\n\n项目：第1页，共3页。负责图表设计\n第２頁／共３頁．\n技能：Java、SQL\n页码：３／３.';
+  const text = await extractResumeTextWithOpenAI(
+    { OPENAI_API_KEY: 'openai-test-key' },
+    { bytes: new Uint8Array([0x25]), fileName: 'resume.pdf', mimeType: 'application/pdf' },
+    { fetchImpl: async () => Response.json({ output_text: responseText }) },
+  );
+  assert.equal(text, '姓名：李明\n\n项目：第1页，共3页。负责图表设计\n技能：Java、SQL');
+});
