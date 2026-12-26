@@ -547,6 +547,9 @@ function renderResumeHistory() {
         remove.disabled = true;
         try {
           await apiRequest(`/api/resumes?resumeId=${encodeURIComponent(run.resumeId)}`, { method: 'DELETE' });
+          state.applications = state.applications.map((application) => application.resumeId === run.resumeId
+            ? { ...application, resumeId: null }
+            : application);
           state.hasParsedResume = false;
           state.profile = createEmptyProfile(state.currentUser?.name ?? '求职者');
           state.resumeText = '';
@@ -822,7 +825,9 @@ function renderApplicationAction(job) {
   const detail = document.createElement('p');
   if (application) {
     title.textContent = '已投递给 HR';
-    detail.textContent = `${formatApplicationTime(application.createdAt)}提交，这次投递绑定了当时的简历版本。`;
+    detail.textContent = application.resumeId
+      ? `${formatApplicationTime(application.createdAt)}提交，这次投递绑定了当时的简历版本。`
+      : `${formatApplicationTime(application.createdAt)}提交，原简历已不可用，仍可撤回投递。`;
   } else if (hasEvidence) {
     title.textContent = '准备投递这个岗位';
     detail.textContent = '提交后，当前简历和匹配结果会进入 HR 候选人池。';
@@ -842,7 +847,7 @@ function renderApplicationAction(job) {
   const button = document.createElement('button');
   button.type = 'button';
   button.className = application ? 'secondary-button compact-button' : 'primary-button compact-button';
-  button.disabled = isPending || !hasEvidence;
+  button.disabled = Boolean(state.applicationPendingJobId) || (!application && !hasEvidence);
   button.textContent = isPending ? (application ? '正在撤回...' : '正在投递...') : application ? '撤回投递' : '投递该岗位';
   button.addEventListener('click', () => toggleStudentApplication(job));
   elements.applicationAction.replaceChildren(copy, button);

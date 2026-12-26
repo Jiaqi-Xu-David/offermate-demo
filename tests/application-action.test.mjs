@@ -42,3 +42,44 @@ test('failed mutation preserves the previous application and allows retry', asyn
   assert.deepEqual(state.applications, [application]);
   assert.equal(state.applicationPendingJobId, '');
 });
+
+test('students can withdraw existing applications after removing their resume', async () => {
+  const source = await readFile(new URL('../src/app.js', import.meta.url), 'utf8');
+  const body = source.slice(source.indexOf('function renderApplicationAction(job)'), source.indexOf('\nfunction renderPriorityActionPanel('));
+  const node = () => ({ children: [], append(...children) { this.children.push(...children); }, addEventListener() {}, replaceChildren(...children) { this.children = children; } });
+  const state = { applicationPendingJobId: '', profile: {}, applicationNotice: '' };
+  const elements = { applicationAction: node() };
+  let application = { jobId: 'job-1', resumeId: null, createdAt: '2026-11-30T10:00:00Z' };
+  let hasEvidence = false;
+  const render = new Function('elements', 'state', 'document', 'getApplicationForJob', 'hasResumeEvidence', 'formatApplicationTime', 'toggleStudentApplication', body + '; return renderApplicationAction;')(
+    elements, state, { createElement: node }, () => application, () => hasEvidence, () => '11月30日', () => {},
+  );
+  render({ id: 'job-1' });
+  assert.equal(elements.applicationAction.children[1].disabled, false);
+  assert.equal(elements.applicationAction.children[1].textContent, '撤回投递');
+  assert.match(elements.applicationAction.children[0].children[1].textContent, /原简历已不可用/);
+  state.applicationPendingJobId = 'job-2';
+  render({ id: 'job-1' });
+  assert.equal(elements.applicationAction.children[1].disabled, true);
+  state.applicationPendingJobId = '';
+  application = undefined;
+  render({ id: 'job-1' });
+  assert.equal(elements.applicationAction.children[1].disabled, true);
+  hasEvidence = true;
+  render({ id: 'job-1' });
+  assert.equal(elements.applicationAction.children[1].disabled, false);
+});
+
+test('deleting a resume clears only the affected local application resume references', async () => {
+  const source = await readFile(new URL('../src/app.js', import.meta.url), 'utf8');
+  const body = source.slice(source.indexOf('function renderResumeHistory()'), source.indexOf('\nfunction appendResumeLine('));
+  const node = () => ({ children: [], append(...children) { this.children.push(...children); }, setAttribute() {}, addEventListener(_name, handler) { this.click = handler; }, replaceChildren(...children) { this.children = children; } });
+  const elements = { resumeHistoryList: node() };
+  const state = { currentUser: { name: '求职者' }, history: { matchRuns: [{ resumeId: 'resume-1', fileName: 'cv.pdf', createdAt: '2026-11-30T10:00:00Z' }] }, applications: [{ jobId: 'job-1', resumeId: 'resume-1' }, { jobId: 'job-2', resumeId: 'resume-2' }] };
+  const render = new Function('elements', 'state', 'document', 'window', 'apiRequest', 'createEmptyProfile', 'refreshStudentHistory', 'DEFAULT_PARSE_STATUS', 'render', 'renderProfile', body + '; return renderResumeHistory;')(
+    elements, state, { createElement: node }, { confirm: () => true }, async () => ({ deleted: true, resumeId: 'resume-1' }), () => ({}), async () => {}, '等待简历', () => {}, () => {},
+  );
+  render();
+  await elements.resumeHistoryList.children[0].children[2].click();
+  assert.deepEqual(state.applications, [{ jobId: 'job-1', resumeId: null }, { jobId: 'job-2', resumeId: 'resume-2' }]);
+});
