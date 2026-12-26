@@ -41,3 +41,11 @@ test('recognizes cert-manager certificate automation skills with case and spacin
     assert.equal(analyzeJobDescription({ title: '云平台工程师', description }).tags.includes('cert-manager'), expected, name);
   }
 });
+
+test('recognizes OpenShift platform experience without matching unrelated longer words', () => {
+  for (const [name, expected] of [['OpenShift', true], ['OPENSHIFT', true], ['Open Shift', true], ['MyOpenShift', false], ['OpenShiftExtra', false]]) {
+    const description = `使用 ${name} 部署和管理容器化应用`;
+    assert.equal(parseResumeText(description).skills.includes('OpenShift'), expected, name);
+    assert.equal(analyzeJobDescription({ title: '云平台工程师', description }).tags.includes('OpenShift'), expected, name);
+  }
+});
