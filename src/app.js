@@ -1871,16 +1871,20 @@ function mapUploadedCandidate(candidate) {
     textSource: candidate.textSource ?? 'pdf-text',
     extractionWarning: candidate.extractionWarning ?? '',
   };
-  mappedCandidate.matchSummary = buildCandidateMatchSummary(mappedCandidate);
   return mappedCandidate;
+}
+
+function refreshHrCandidateMatches(candidates) {
+  const summarized = candidates.map((candidate) => ({ ...candidate, matchSummary: buildCandidateMatchSummary(candidate, state.jobs) }));
+  state.candidates = sortHrCandidatesForReview(summarized, state.jobs);
+  state.selectedCandidateId = resolveHrCandidateSelection(state.candidates, state.selectedCandidateId);
 }
 
 async function refreshHrCandidates() {
   if (state.currentUser?.role !== 'hr') return;
   const payload = await apiRequest('/api/hr/candidates');
   const uploaded = (payload.uploadedCandidates ?? []).map(mapUploadedCandidate);
-  state.candidates = sortHrCandidatesForReview(uploaded, state.jobs);
-  state.selectedCandidateId = resolveHrCandidateSelection(state.candidates, state.selectedCandidateId);
+  refreshHrCandidateMatches(uploaded);
 }
 
 async function refreshAccountUsers() {
@@ -2202,6 +2206,7 @@ elements.adminForm.addEventListener('submit', async (event) => {
       });
       const newJob = enrichJob(payload.job);
       state.jobs = [newJob, ...state.jobs.filter((job) => job.id !== newJob.id)];
+      refreshHrCandidateMatches(state.candidates);
       state.adminResult = `已添加「${newJob.title}」，抽取能力：${newJob.tags.join('、')}；薪资：${newJob.salary}。`;
       render();
       elements.adminDialog.close();
