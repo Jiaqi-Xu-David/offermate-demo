@@ -739,7 +739,7 @@ function renderWorkflowChecklist() {
   const selectedAnalysis = state.rankings.find((analysis) => analysis.job.id === selectedJob?.id);
   const gaps = hasEvidence ? (selectedAnalysis?.gaps ?? []).filter(Boolean).slice(0, 2) : [];
   const application = selectedJob ? getApplicationForJob(selectedJob.id) : null;
-  const firstOpenStep = hasEvidence ? (application ? 0 : 3) : 1;
+  const firstOpenStep = hasEvidence ? (application ? 0 : selectedJob ? 3 : 2) : 1;
   const steps = [
     {
       label: hasEvidence ? '简历已解析' : '上传简历',
@@ -755,7 +755,7 @@ function renderWorkflowChecklist() {
     },
     {
       label: selectedJob?.source === 'custom' ? '分析自定义 JD' : application ? '岗位已投递' : hasEvidence ? '投递目标岗位' : '查看匹配结果',
-      detail: selectedJob?.source === 'custom' ? '仅分析，请通过原招聘渠道投递' : application
+      detail: !selectedJob ? '等待有可分析的岗位' : selectedJob.source === 'custom' ? '仅分析，请通过原招聘渠道投递' : application
         ? `${selectedJob.title} · ${formatApplicationTime(application.createdAt)}`
         : hasEvidence
           ? gaps.length
@@ -1646,6 +1646,12 @@ function renderInterviewQuestions(candidate, insight) {
 
   const bestMatch = insight.submittedJobs[0] ?? insight.suggestedJobs[0];
   const bestJob = bestMatch ? state.jobs.find((job) => job.id === bestMatch.id) : state.jobs[0];
+  if (!bestJob) {
+    elements.interviewQuestionList.replaceChildren(
+      Object.assign(document.createElement('p'), { className: 'history-empty', textContent: '暂无岗位，暂不能生成定向面试问题。' }),
+    );
+    return;
+  }
   const questions = buildInterviewQuestions(candidate, bestJob);
 
   elements.interviewQuestionList.replaceChildren(
@@ -1665,6 +1671,11 @@ function renderInterviewQuestions(candidate, insight) {
 }
 
 function renderSnippetPrompt(selectedJob) {
+  if (!selectedJob) {
+    elements.generateSnippet.disabled = true;
+    elements.tailoredSnippet.textContent = '暂无岗位，选择或添加 JD 后再生成简历片段。';
+    return;
+  }
   if (!state.hasParsedResume) {
     elements.generateSnippet.disabled = true;
     elements.tailoredSnippet.textContent = '上传并解析简历后，可以基于当前岗位生成一段可放入简历的项目表达。';
@@ -1712,7 +1723,26 @@ function renderAdminInsight() {
 
 function renderAnalysis() {
   const selectedJob = state.jobs.find((job) => job.id === state.selectedJobId) ?? state.jobs[0];
-  state.selectedJobId = selectedJob.id;
+  state.selectedJobId = selectedJob?.id ?? '';
+  if (!selectedJob) {
+    elements.selectedJobTitle.textContent = '暂无岗位';
+    elements.selectedJobMeta.textContent = '请刷新列表或添加自定义 JD。';
+    elements.scoreValue.textContent = '--';
+    elements.scoreRing.style.setProperty('--score', 0);
+    elements.applicationAction.replaceChildren();
+    elements.priorityActionPanel.replaceChildren();
+    clearHighlights(elements.resumeDocument);
+    clearHighlights(elements.jobList);
+    for (const key of ['compositeList', 'requirementLedger', 'scoreBreakdown', 'confidencePanel', 'confidenceChain', 'skillDetailList', 'rewriteList']) {
+      elements[key].replaceChildren();
+    }
+    elements.scoreFormula.textContent = '暂无岗位可评分。';
+    elements.evidenceJd.textContent = '暂无岗位描述。';
+    elements.evidenceResume.textContent = '暂无匹配证据。';
+    elements.screeningSignal.textContent = '选择岗位后生成建议';
+    renderSnippetPrompt(selectedJob);
+    return;
+  }
   if (!hasResumeEvidence(state.profile)) {
     elements.selectedJobTitle.textContent = `${selectedJob.title} · ${selectedJob.company}`;
     elements.selectedJobMeta.textContent = `${selectedJob.city} · ${selectedJob.salary}`;
@@ -1784,14 +1814,13 @@ function renderAnalysis() {
 
 async function refreshJobs() {
   const payload = await apiRequest('/api/jobs');
-  if (Array.isArray(payload.jobs) && payload.jobs.length) {
-    const apiJobs = payload.jobs.map(enrichJob);
-    state.jobs = state.customJob
-      ? [state.customJob, ...apiJobs.filter((job) => job.id !== state.customJob.id)]
-      : apiJobs;
-    if (!state.jobs.some((job) => job.id === state.selectedJobId)) {
-      state.selectedJobId = state.jobs[0].id;
-    }
+  if (!Array.isArray(payload.jobs)) throw new Error('服务器未返回有效岗位列表，请稍后重试。');
+  const apiJobs = payload.jobs.map(enrichJob);
+  state.jobs = state.customJob
+    ? [state.customJob, ...apiJobs.filter((job) => job.id !== state.customJob.id)]
+    : apiJobs;
+  if (!state.jobs.some((job) => job.id === state.selectedJobId)) {
+    state.selectedJobId = state.jobs[0]?.id ?? '';
   }
 }
 
@@ -2044,6 +2073,10 @@ elements.generateSnippet.addEventListener('click', () => {
     return;
   }
   const selectedJob = state.jobs.find((job) => job.id === state.selectedJobId) ?? state.jobs[0];
+  if (!selectedJob) {
+    renderSnippetPrompt(selectedJob);
+    return;
+  }
   elements.tailoredSnippet.textContent = buildTailoredResumeSnippet(state.profile, selectedJob);
   elements.tailoredSnippet.classList.add('pulse');
   window.setTimeout(() => elements.tailoredSnippet.classList.remove('pulse'), 500);
