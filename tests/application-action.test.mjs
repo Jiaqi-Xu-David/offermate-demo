@@ -3,16 +3,16 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
 // Exercise the actual UI action with its state and rendering dependencies stubbed.
-async function actionFixture({ existing, failMutation = false }) {
+async function actionFixture({ existing, failMutation = false, responseOverride }) {
   const source = await readFile(new URL('../src/app.js', import.meta.url), 'utf8');
   const body = source.slice(source.indexOf('async function toggleStudentApplication('), source.indexOf('\nfunction renderApplicationAction('));
-  const application = { id: 'application-1', jobId: 'job-1', createdAt: '2026-11-30T10:00:00Z' };
+  const application = { id: 'application-1', jobId: 'job-1', status: 'submitted', createdAt: '2026-11-30T10:00:00Z' };
   const state = { applications: existing ? [application] : [], applicationPendingJobId: '' };
   const calls = [];
   const apiRequest = async (path, options) => {
     calls.push([path, options.method]);
     if (failMutation) throw new Error('offline');
-    return existing ? { withdrawn: true, jobId: 'job-1' } : { application };
+    return responseOverride ?? (existing ? { withdrawn: true, jobId: 'job-1' } : { application });
   };
   const action = new Function('state', 'getApplicationForJob', 'apiRequest', 'refreshStudentApplications', 'renderApplicationAction', 'renderJobs', 'renderAnalysis', `${body}; return toggleStudentApplication;`)(
     state, () => existing ? application : undefined, apiRequest,
@@ -82,4 +82,31 @@ test('deleting a resume clears only the affected local application resume refere
   render();
   await elements.resumeHistoryList.children[0].children[2].click();
   assert.deepEqual(state.applications, [{ jobId: 'job-1', resumeId: null }, { jobId: 'job-2', resumeId: 'resume-2' }]);
+});
+
+
+test('unconfirmed application responses do not create invalid local records or claim success', async () => {
+  const invalidResponses = [
+    {},
+    { application: { jobId: 'job-1', status: 'submitted' } },
+    { application: { id: 'application-2', jobId: 'job-2', status: 'submitted' } },
+    { application: { id: 'application-1', jobId: 'job-1', status: 'withdrawn' } },
+  ];
+  for (const responseOverride of invalidResponses) {
+    const { state, calls } = await actionFixture({ existing: false, responseOverride });
+    assert.equal(state.applicationNoticeTone, 'error');
+    assert.deepEqual(state.applications, []);
+    assert.equal(state.applicationPendingJobId, '');
+    assert.equal(calls.length, 1);
+  }
+});
+
+test('unconfirmed withdrawal responses retain the existing local application', async () => {
+  for (const responseOverride of [{}, { withdrawn: false, jobId: 'job-1' }, { withdrawn: true, jobId: 'job-2' }]) {
+    const { state, application, calls } = await actionFixture({ existing: true, responseOverride });
+    assert.equal(state.applicationNoticeTone, 'error');
+    assert.deepEqual(state.applications, [application]);
+    assert.equal(state.applicationPendingJobId, '');
+    assert.equal(calls.length, 1);
+  }
 });

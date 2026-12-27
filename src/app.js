@@ -792,14 +792,21 @@ async function toggleStudentApplication(job) {
 
   try {
     if (existing) {
-      await apiRequest(`/api/applications?jobId=${encodeURIComponent(job.id)}`, { method: 'DELETE' });
+      const payload = await apiRequest(`/api/applications?jobId=${encodeURIComponent(job.id)}`, { method: 'DELETE' });
+      if (payload.withdrawn !== true || payload.jobId !== job.id) {
+        throw new Error('服务器未确认撤回结果，请刷新页面后核实投递状态。');
+      }
       state.applications = state.applications.filter((item) => item.jobId !== job.id);
     } else {
       const payload = await apiRequest('/api/applications', {
         method: 'POST',
         body: JSON.stringify({ jobId: job.id }),
       });
-      state.applications = [payload.application, ...state.applications.filter((item) => item.jobId !== job.id)];
+      const application = payload.application;
+      if (typeof application?.id !== 'string' || !application.id.trim() || application.jobId !== job.id || application.status !== 'submitted') {
+        throw new Error('服务器未确认投递结果，请刷新页面后核实投递状态。');
+      }
+      state.applications = [application, ...state.applications.filter((item) => item.jobId !== job.id)];
     }
     state.applicationNotice = existing ? `已撤回「${job.title}」的投递。` : `已投递「${job.title}」，HR 现在可以看到你的材料。`;
     state.applicationNoticeTone = 'success';
