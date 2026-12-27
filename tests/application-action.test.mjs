@@ -110,3 +110,25 @@ test('unconfirmed withdrawal responses retain the existing local application', a
     assert.equal(calls.length, 1);
   }
 });
+
+test('local custom JDs show analysis-only status and cannot send an HR application', async () => {
+  const source = await readFile(new URL('../src/app.js', import.meta.url), 'utf8');
+  const body = source.slice(source.indexOf('async function toggleStudentApplication('), source.indexOf('\nfunction renderPriorityActionPanel('));
+  const node = () => ({ children: [], append(...children) { this.children.push(...children); }, addEventListener() {}, replaceChildren(...children) { this.children = children; } });
+  const elements = { applicationAction: node() };
+  const state = { applications: [], applicationPendingJobId: '', profile: {}, applicationNotice: '' };
+  const calls = [];
+  const handlers = new Function('elements', 'state', 'document', 'getApplicationForJob', 'hasResumeEvidence', 'apiRequest', 'renderJobs', 'renderAnalysis', body + '; return { renderApplicationAction, toggleStudentApplication };')(
+    elements, state, { createElement: node }, () => undefined, () => true, async (...args) => { calls.push(args); return {}; }, () => {}, () => {},
+  );
+  const job = { id: 'custom-1', title: '本地研发岗位', source: 'custom' };
+  handlers.renderApplicationAction(job);
+  assert.equal(elements.applicationAction.children[1].disabled, true);
+  assert.match(elements.applicationAction.children[0].children[1].textContent, /不会提交给 HR/);
+  await handlers.toggleStudentApplication(job);
+  assert.deepEqual(calls, []);
+  assert.deepEqual(state.applications, []);
+  assert.equal(state.applicationPendingJobId, '');
+  handlers.renderApplicationAction({ id: 'published-1', source: 'hr' });
+  assert.equal(elements.applicationAction.children[1].disabled, false);
+});

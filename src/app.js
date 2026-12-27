@@ -754,8 +754,8 @@ function renderWorkflowChecklist() {
       done: Boolean(selectedJob),
     },
     {
-      label: application ? '岗位已投递' : hasEvidence ? '投递目标岗位' : '查看匹配结果',
-      detail: application
+      label: selectedJob?.source === 'custom' ? '分析自定义 JD' : application ? '岗位已投递' : hasEvidence ? '投递目标岗位' : '查看匹配结果',
+      detail: selectedJob?.source === 'custom' ? '仅分析，请通过原招聘渠道投递' : application
         ? `${selectedJob.title} · ${formatApplicationTime(application.createdAt)}`
         : hasEvidence
           ? gaps.length
@@ -783,7 +783,7 @@ function createPrioritySection(labelText, children) {
 }
 
 async function toggleStudentApplication(job) {
-  if (state.applicationPendingJobId) return;
+  if (state.applicationPendingJobId || job.source === 'custom') return;
   const existing = getApplicationForJob(job.id);
   state.applicationPendingJobId = job.id;
   state.applicationNotice = '';
@@ -830,7 +830,10 @@ function renderApplicationAction(job) {
   copy.className = 'application-status-copy';
   const title = document.createElement('strong');
   const detail = document.createElement('p');
-  if (application) {
+  if (job.source === 'custom') {
+    title.textContent = '自定义 JD 仅用于匹配分析';
+    detail.textContent = '此岗位仅在当前会话中可见，不会提交给 HR。请通过原招聘渠道投递。';
+  } else if (application) {
     title.textContent = '已投递给 HR';
     detail.textContent = application.resumeId
       ? `${formatApplicationTime(application.createdAt)}提交，这次投递绑定了当时的简历版本。`
@@ -854,8 +857,9 @@ function renderApplicationAction(job) {
   const button = document.createElement('button');
   button.type = 'button';
   button.className = application ? 'secondary-button compact-button' : 'primary-button compact-button';
-  button.disabled = Boolean(state.applicationPendingJobId) || (!application && !hasEvidence);
+  button.disabled = job.source === 'custom' || Boolean(state.applicationPendingJobId) || (!application && !hasEvidence);
   button.textContent = isPending ? (application ? '正在撤回...' : '正在投递...') : application ? '撤回投递' : '投递该岗位';
+  if (job.source === 'custom') button.textContent = '仅分析';
   button.addEventListener('click', () => toggleStudentApplication(job));
   elements.applicationAction.replaceChildren(copy, button);
 }
