@@ -2504,13 +2504,14 @@ export function buildStudentWorkflowSummary(profile, jobs = JOBS) {
 
 function inferJobCityFromText(text) {
   const source = String(text ?? '');
-  const explicit = source.match(/(?:工作地点|办公地点|地点|城市|base|Base)\s*[：:\s]*([^\n。；;]+)/);
-  const fieldText = explicit?.[1] ?? source;
-  return normalizeJobCityLabel(fieldText);
+  const explicit = source.match(/(?:工作地点|办公地点|地点|城市|\bbase\b)[ \t]*[：:][ \t]*([^\n。；;]+)/i);
+  if (explicit) return normalizeJobCityLabel(explicit[1]);
+  const signals = getLocationSignals(source);
+  return signals.cities.length || signals.remote ? normalizeJobCityLabel(source) : '';
 }
 
 export function analyzeJobDescription({ title, city, description, company = COMPANY.name }) {
-  const sourceText = `${title}\n${city}\n${description}`;
+  const sourceText = `${title}\n${city ?? ''}\n${description}`;
   const parsed = parseJobDescription(sourceText);
   const tags = parsed.hardSkillRequirements.map((item) => item.name);
   const responsibilities = unique(
@@ -2524,7 +2525,7 @@ export function analyzeJobDescription({ title, city, description, company = COMP
     id: `admin-${Math.abs(hashText(sourceText))}`,
     title: title.trim() || '新增实习岗位',
     company,
-    city: normalizeJobCityLabel(city) || inferJobCityFromText(sourceText) || '上海',
+    city: normalizeJobCityLabel(city) || inferJobCityFromText(sourceText) || '待补充',
     tags: tags.slice(0, 8),
     responsibilities: responsibilities.slice(0, 4),
     niceToHave: niceToHave.slice(0, 4),

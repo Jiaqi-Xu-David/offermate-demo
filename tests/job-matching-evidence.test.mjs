@@ -38,3 +38,14 @@ test('unrecognized duties and unspecified HR requirements remain unspecified', a
   assert.match(requirements(specified)[2], /沟通协作/);
   assert.match(requirements(specified)[3], /英语 CET-4/);
 });
+
+test('job location inference never treats the entire JD as a city', () => {
+  const title = '档案管理员';
+  const description = '执行纸质文件的编号、装订与归档。';
+  assert.equal(analyzeJobDescription({ title, city: '', description }).city, '待补充');
+  assert.equal(analyzeJobDescription({ title, description }).city, '待补充');
+  assert.equal(analyzeJobDescription({ title: 'Database engineer', description: 'Maintain database services.' }).city, '待补充');
+  assert.equal(analyzeJobDescription({ title, city: '', description: '工作地点：慕尼黑。' + description }).city, '慕尼黑');
+  assert.equal(analyzeJobDescription({ title, city: '杭州', description: '工作地点：深圳。' + description }).city, '杭州');
+  assert.equal(analyzeJobDescription({ title, city: '', description: '杭州/远程。' + description }).city, '杭州/远程');
+});
