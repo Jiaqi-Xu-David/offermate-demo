@@ -60,13 +60,15 @@ function buildRequirementItems(job) {
     hardSkills.length || job.tags?.length
       ? `具备 ${hardSkills.length ? hardSkills.join('、') : job.tags.join('、')} 等岗位相关能力。`
       : '核心技能以招聘方岗位描述为准。',
-    `能够参与 ${job.responsibilities.slice(0, 2).join('、')}，并稳定推进日常任务。`,
+    job.responsibilities?.length
+      ? `能够参与 ${job.responsibilities.slice(0, 2).join('、')}，并稳定推进日常任务。`
+      : '岗位职责以招聘方岗位描述为准。',
     (job.softSkills ?? []).length
       ? `具备 ${(job.softSkills ?? []).join('、')} 等协作素质。`
-      : '具备良好的沟通协作能力和学习意愿。',
+      : job.source === 'hr' ? '软技能要求以招聘方岗位描述为准。' : '具备良好的沟通协作能力和学习意愿。',
     (job.languageRequirements ?? []).length
       ? `满足 ${(job.languageRequirements ?? []).join('、')} 相关要求。`
-      : '能够阅读岗位相关资料并完成基础沟通。',
+      : job.source === 'hr' ? '语言要求以招聘方岗位描述为准。' : '能够阅读岗位相关资料并完成基础沟通。',
   ];
 }
 
@@ -114,7 +116,7 @@ function renderJob(job) {
   elements.title.textContent = job.title;
   elements.meta.textContent = `${job.company} · ${job.city} · ${job.salary}`;
   elements.description.textContent = job.description;
-  renderList(elements.responsibilities, job.responsibilities ?? []);
+  renderList(elements.responsibilities, job.responsibilities?.length ? job.responsibilities : ['岗位职责以招聘方岗位描述为准。']);
   renderList(elements.requirements, buildRequirementItems(job));
   renderNiceToHave(elements.niceToHave, job.niceToHave);
   renderSummary(job);

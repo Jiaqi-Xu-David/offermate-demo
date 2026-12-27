@@ -23,3 +23,18 @@ test('vacancies with no extracted core skill show a clarification instead of an 
   const requirements = new Function(body + '; return buildRequirementItems;')();
   assert.equal(requirements({ tags: [], hardSkillRequirements: [], responsibilities: [] })[0], '核心技能以招聘方岗位描述为准。');
 });
+
+test('unrecognized duties and unspecified HR requirements remain unspecified', async () => {
+  const job = analyzeJobDescription({ title: '档案管理员', city: '杭州', description: '负责纸质卷宗的编号、装订与归档，按要求登记借阅记录。' });
+  assert.deepEqual(job.responsibilities, []);
+  const { readFile } = await import('node:fs/promises');
+  const source = await readFile(new URL('../src/job-detail.js', import.meta.url), 'utf8');
+  const body = source.slice(source.indexOf('function buildRequirementItems(job)'), source.indexOf('\nfunction renderSummary('));
+  const requirements = new Function(body + '; return buildRequirementItems;')();
+  const items = requirements(job);
+  assert.deepEqual(items, ['核心技能以招聘方岗位描述为准。', '岗位职责以招聘方岗位描述为准。', '软技能要求以招聘方岗位描述为准。', '语言要求以招聘方岗位描述为准。']);
+  const specified = { ...job, responsibilities: ['档案归档'], softSkills: ['沟通协作'], languageRequirements: ['英语 CET-4'] };
+  assert.match(requirements(specified)[1], /档案归档/);
+  assert.match(requirements(specified)[2], /沟通协作/);
+  assert.match(requirements(specified)[3], /英语 CET-4/);
+});

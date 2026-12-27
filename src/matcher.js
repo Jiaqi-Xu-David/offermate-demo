@@ -2526,7 +2526,7 @@ export function analyzeJobDescription({ title, city, description, company = COMP
     company,
     city: normalizeJobCityLabel(city) || inferJobCityFromText(sourceText) || '上海',
     tags: tags.slice(0, 8),
-    responsibilities: (responsibilities.length > 0 ? responsibilities : ['岗位任务执行', '跨团队协作']).slice(0, 4),
+    responsibilities: responsibilities.slice(0, 4),
     niceToHave: niceToHave.slice(0, 4),
     description,
     salary: parsed.salary,
