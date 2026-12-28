@@ -132,3 +132,22 @@ test('local custom JDs show analysis-only status and cannot send an HR applicati
   handlers.renderApplicationAction({ id: 'published-1', source: 'hr' });
   assert.equal(elements.applicationAction.children[1].disabled, false);
 });
+
+test('malformed application list is rejected without erasing confirmed applications', async () => {
+  const source = await readFile(new URL('../src/app.js', import.meta.url), 'utf8');
+  const body = source.slice(source.indexOf('async function refreshStudentApplications()'), source.indexOf('\nfunction mapUploadedCandidate('));
+  const previous = [{ id: 'a1', jobId: 'j1', status: 'submitted' }];
+  const state = { currentUser: { role: 'student' }, applications: previous };
+  let payload;
+  const refresh = new Function('state', 'apiRequest', body + '; return refreshStudentApplications;')(state, async () => payload);
+  for (payload of [{}, { applications: null }, { applications: [null] }, { applications: [{ id: 'a2', status: 'submitted' }] }]) {
+    await assert.rejects(refresh(), /投递列表/);
+    assert.deepEqual(state.applications, previous);
+  }
+  payload = { applications: [] };
+  await refresh();
+  assert.deepEqual(state.applications, []);
+  payload = { applications: previous };
+  await refresh();
+  assert.deepEqual(state.applications, previous);
+});

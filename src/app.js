@@ -1848,7 +1848,14 @@ async function refreshStudentHistory() {
 async function refreshStudentApplications() {
   if (state.currentUser?.role !== 'student') return;
   const payload = await apiRequest('/api/applications');
-  state.applications = Array.isArray(payload.applications) ? payload.applications : [];
+  if (!Array.isArray(payload.applications) || payload.applications.some((application) =>
+    typeof application?.id !== 'string' || !application.id.trim() ||
+    typeof application.jobId !== 'string' || !application.jobId.trim() ||
+    application.status !== 'submitted'
+  )) {
+    throw new Error('服务器未返回有效投递列表，请稍后重试。');
+  }
+  state.applications = payload.applications;
 }
 
 function mapUploadedCandidate(candidate) {
