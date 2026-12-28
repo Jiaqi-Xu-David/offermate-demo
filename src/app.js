@@ -1573,13 +1573,22 @@ function createAccountUserCard(user) {
   deleteButton.textContent = user.id === state.currentUser?.id ? '当前账号' : '删除';
   deleteButton.disabled = user.id === state.currentUser?.id;
   deleteButton.addEventListener('click', async () => {
+    if (deleteButton.disabled || user.id === state.currentUser?.id) return;
+    if (!window.confirm(`确定删除账号 ${user.email}？其关联数据也将被删除，此操作不可撤销。`)) return;
+    deleteButton.disabled = true;
+    deleteButton.textContent = '正在删除…';
     try {
-      await apiRequest(`/api/admin/users?id=${encodeURIComponent(user.id)}`, { method: 'DELETE' });
+      const payload = await apiRequest(`/api/admin/users?id=${encodeURIComponent(user.id)}`, { method: 'DELETE' });
+      if (payload.deletedId !== user.id) {
+        throw new Error('服务器未确认删除结果，请刷新页面后核实账号状态。');
+      }
+      state.accountUsers = state.accountUsers.filter((item) => item.id !== user.id);
       state.accountResult = `已删除账号：${user.email}`;
-      await refreshAccountUsers();
-      renderAccountUsers();
     } catch (error) {
       state.accountResult = error.message;
+    } finally {
+      deleteButton.disabled = false;
+      deleteButton.textContent = '删除';
       renderAccountUsers();
     }
   });

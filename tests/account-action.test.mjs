@@ -43,3 +43,33 @@ test('failed account creation retains input for retry without adding a user', as
   assert.equal(state.accountResult, 'offline');
   assert.equal(elements.accountPassword.value, 'example-password');
 });
+
+test('account deletion requires confirmation and removes only a server-confirmed account', async () => {
+  const source = await readFile(new URL('../src/app.js', import.meta.url), 'utf8');
+  const body = source.slice(source.indexOf('function createAccountUserCard('), source.indexOf('\nfunction renderAccountUsers('));
+  const node = () => ({ children: [], append(...children) { this.children.push(...children); }, addEventListener(_name, handler) { this.click = handler; } });
+  const target = { id: 'target', email: 'target@example.test', name: '测试账号', role: 'student' };
+  const other = { id: 'admin', email: 'admin@example.test', name: '管理员', role: 'admin' };
+  const state = { currentUser: other, accountUsers: [target, other] };
+  let approved = false;
+  let payload = { deletedId: 'different' };
+  const calls = [];
+  const card = new Function('state', 'document', 'window', 'apiRequest', 'refreshAccountUsers', 'renderAccountUsers', 'getRoleLabel', body + '; return createAccountUserCard;')(
+    state, { createElement: node }, { confirm: () => approved }, async (...args) => { calls.push(args); return payload; },
+    async () => { throw new Error('list refresh unavailable'); }, () => {}, (role) => role,
+  );
+  const button = card(target).children[1].children[1];
+  await button.click();
+  assert.equal(calls.length, 0);
+  approved = true;
+  await button.click();
+  assert.equal(calls.length, 1);
+  assert.deepEqual(state.accountUsers, [target, other]);
+  assert.match(state.accountResult, /未确认/);
+  payload = { deletedId: target.id };
+  await button.click();
+  assert.deepEqual(state.accountUsers, [other]);
+  assert.match(state.accountResult, /已删除账号/);
+  await card(other).children[1].children[1].click();
+  assert.equal(calls.length, 2);
+});
