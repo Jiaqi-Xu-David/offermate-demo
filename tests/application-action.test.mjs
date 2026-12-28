@@ -151,3 +151,36 @@ test('malformed application list is rejected without erasing confirmed applicati
   await refresh();
   assert.deepEqual(state.applications, previous);
 });
+
+test('an application response is shown only on its originating vacancy and ignored after account change', async () => {
+  const source = await readFile(new URL('../src/app.js', import.meta.url), 'utf8');
+  const body = source.slice(source.indexOf('async function toggleStudentApplication('), source.indexOf('\nfunction renderPriorityActionPanel('));
+  const node = () => ({ children: [], append(...children) { this.children.push(...children); }, addEventListener() {}, replaceChildren(...children) { this.children = children; } });
+  const elements = { applicationAction: node() };
+  const state = { currentUser: { id: 'student-a' }, applications: [], applicationPendingJobId: '', profile: {} };
+  const job = { id: 'a', title: '研发实习' };
+  const response = { application: { id: 'app-a', jobId: 'a', status: 'submitted' } };
+  let finish;
+  const handlers = new Function('elements', 'state', 'document', 'getApplicationForJob', 'hasResumeEvidence', 'formatApplicationTime', 'apiRequest', 'renderJobs', 'renderAnalysis', body + '; return { renderApplicationAction, toggleStudentApplication };')(
+    elements, state, { createElement: node }, (id) => state.applications.find((item) => item.jobId === id), () => true, () => '今天',
+    () => new Promise((resolve) => { finish = resolve; }), () => {}, () => {},
+  );
+  let pending = handlers.toggleStudentApplication(job);
+  handlers.renderApplicationAction({ id: 'b', title: '其他岗位' });
+  finish(response);
+  await pending;
+  handlers.renderApplicationAction({ id: 'b', title: '其他岗位' });
+  assert.equal(elements.applicationAction.children[0].children.length, 2);
+  handlers.renderApplicationAction(job);
+  assert.match(elements.applicationAction.children[0].children[2].textContent, /已投递/);
+  state.applications = [];
+  pending = handlers.toggleStudentApplication(job);
+  state.currentUser = { id: 'student-b' };
+  state.applicationPendingJobId = 'b';
+  state.applicationNotice = '';
+  finish(response);
+  await pending;
+  assert.deepEqual(state.applications, []);
+  assert.equal(state.applicationPendingJobId, 'b');
+  assert.equal(state.applicationNotice, '');
+});

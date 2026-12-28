@@ -87,6 +87,7 @@ const state = {
   applications: [],
   applicationPendingJobId: '',
   applicationNotice: '',
+  applicationNoticeJobId: '',
   applicationNoticeTone: '',
   selectedJobId: 'data-analyst-intern',
   selectedCandidateId: '',
@@ -219,6 +220,7 @@ function resetStudentWorkspaceState(name = '求职者') {
   state.applications = [];
   state.applicationPendingJobId = '';
   state.applicationNotice = '';
+  state.applicationNoticeJobId = '';
   state.applicationNoticeTone = '';
   state.parseStatus = '等待上传 PDF 简历。解析完成后会提取技能、经历证据、语言与求职偏好。';
   if (elements.selectedFileName) elements.selectedFileName.textContent = '未选择文件';
@@ -411,8 +413,6 @@ function getConfidenceTone(confidence) {
 
 function selectStudentJob(jobId) {
   state.selectedJobId = jobId;
-  state.applicationNotice = '';
-  state.applicationNoticeTone = '';
   renderJobs();
   renderAnalysis();
 }
@@ -784,15 +784,18 @@ function createPrioritySection(labelText, children) {
 
 async function toggleStudentApplication(job) {
   if (state.applicationPendingJobId || job.source === 'custom') return;
+  const user = state.currentUser;
   const existing = getApplicationForJob(job.id);
   state.applicationPendingJobId = job.id;
   state.applicationNotice = '';
+  state.applicationNoticeJobId = job.id;
   state.applicationNoticeTone = '';
   renderApplicationAction(job);
 
   try {
     if (existing) {
       const payload = await apiRequest(`/api/applications?jobId=${encodeURIComponent(job.id)}`, { method: 'DELETE' });
+      if (state.currentUser !== user) return;
       if (payload.withdrawn !== true || payload.jobId !== job.id) {
         throw new Error('服务器未确认撤回结果，请刷新页面后核实投递状态。');
       }
@@ -802,6 +805,7 @@ async function toggleStudentApplication(job) {
         method: 'POST',
         body: JSON.stringify({ jobId: job.id }),
       });
+      if (state.currentUser !== user) return;
       const application = payload.application;
       if (typeof application?.id !== 'string' || !application.id.trim() || application.jobId !== job.id || application.status !== 'submitted') {
         throw new Error('服务器未确认投递结果，请刷新页面后核实投递状态。');
@@ -811,12 +815,16 @@ async function toggleStudentApplication(job) {
     state.applicationNotice = existing ? `已撤回「${job.title}」的投递。` : `已投递「${job.title}」，HR 现在可以看到你的材料。`;
     state.applicationNoticeTone = 'success';
   } catch (error) {
-    state.applicationNotice = error.message;
-    state.applicationNoticeTone = 'error';
+    if (state.currentUser === user) {
+      state.applicationNotice = error.message;
+      state.applicationNoticeTone = 'error';
+    }
   } finally {
-    state.applicationPendingJobId = '';
-    renderJobs();
-    renderAnalysis();
+    if (state.currentUser === user) {
+      state.applicationPendingJobId = '';
+      renderJobs();
+      renderAnalysis();
+    }
   }
 }
 
@@ -847,7 +855,7 @@ function renderApplicationAction(job) {
   }
   copy.append(title, detail);
 
-  if (state.applicationNotice) {
+  if (state.applicationNotice && state.applicationNoticeJobId === job.id) {
     const notice = document.createElement('p');
     notice.className = `application-notice ${state.applicationNoticeTone}`;
     notice.textContent = state.applicationNotice;
