@@ -76,3 +76,35 @@ test('resume upload and sample parsing share one pending operation guard', async
   assert.equal(elements.sampleResumeButton.disabled, false);
   assert.equal(attributes.get('aria-busy'), 'false');
 });
+
+test('late student resume responses cannot restore the previous account data', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const source = await readFile(new URL('../src/app.js', import.meta.url), 'utf8');
+  const body = source.slice(source.indexOf('async function applyParsedResume('), source.indexOf('\nfunction setResumePending('));
+  const historyBody = source.slice(source.indexOf('async function refreshStudentHistory('), source.indexOf('\nasync function refreshStudentApplications('));
+  const user = { role: 'student', id: 'old' };
+  const newUser = { role: 'student', id: 'new' };
+  const freshProfile = { name: '新账号' };
+  const state = { currentUser: user, profile: freshProfile, history: { resumes: [], matchRuns: [] }, resumeText: '' };
+  let resolve;
+  let renders = 0;
+  const request = () => new Promise((done) => { resolve = done; });
+  const handlers = new Function('state', 'apiRequest', 'repairProfileFromRawText', 'buildResumeParseStatus', 'hasResumeEvidence', 'createEmptyProfile', 'render', 'renderProfile', historyBody + body + '; return { refreshStudentHistory, submitResumeText };')(
+    state, request, (profile) => profile, () => '已解析', () => true, () => freshProfile, () => { renders += 1; }, () => {},
+  );
+  const oldResume = { profile: { name: '旧账号' }, rawText: '旧账号简历', fileName: 'old.pdf' };
+  let pending = handlers.refreshStudentHistory();
+  state.currentUser = newUser;
+  resolve({ resumes: [oldResume], matchRuns: [] });
+  await pending;
+  assert.deepEqual(state.history.resumes, []);
+  assert.equal(state.profile, freshProfile);
+  state.currentUser = user;
+  pending = handlers.submitResumeText({ rawText: '旧账号简历' });
+  state.currentUser = newUser;
+  resolve({ resume: oldResume });
+  await Promise.race([pending, new Promise((_, reject) => setTimeout(() => reject(new Error('stale upload attempted a history request')), 100))]);
+  assert.equal(state.profile, freshProfile);
+  assert.equal(state.resumeText, '');
+  assert.equal(renders, 0);
+});

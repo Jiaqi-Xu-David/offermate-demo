@@ -225,6 +225,7 @@ function resetStudentWorkspaceState(name = '求职者') {
   state.parseStatus = '等待上传 PDF 简历。解析完成后会提取技能、经历证据、语言与求职偏好。';
   if (elements.selectedFileName) elements.selectedFileName.textContent = '未选择文件';
   if (elements.resumeFile) elements.resumeFile.value = '';
+  setResumePending(false);
 }
 
 
@@ -1859,8 +1860,11 @@ async function refreshJobs() {
 }
 
 async function refreshStudentHistory() {
-  if (state.currentUser?.role !== 'student') return;
-  state.history = await apiRequest('/api/resumes');
+  const user = state.currentUser;
+  if (user?.role !== 'student') return;
+  const history = await apiRequest('/api/resumes');
+  if (state.currentUser !== user) return;
+  state.history = history;
   const latestResume = state.history.resumes?.[0];
   const latestProfile = latestResume?.profile;
   if (latestProfile?.name) {
@@ -2145,7 +2149,8 @@ elements.adminDialog.addEventListener('click', (event) => {
   }
 });
 
-async function applyParsedResume(payload) {
+async function applyParsedResume(payload, user = state.currentUser) {
+  if (state.currentUser !== user) return;
   const rawText = payload.resume.rawText ?? payload.resume.profile?.rawResume ?? '';
   state.profile = repairProfileFromRawText(payload.resume.profile, rawText);
   state.resumeText = rawText;
@@ -2153,17 +2158,18 @@ async function applyParsedResume(payload) {
   state.hasParsedResume = Boolean(state.resumeText.trim());
   state.parseStatus = buildResumeParseStatus(payload.resume, state.profile);
   await refreshStudentHistory();
-  render();
+  if (state.currentUser === user) render();
 }
 
 async function submitResumeText(body) {
+  const user = state.currentUser;
   state.parseStatus = '正在解析简历...';
   renderProfile();
   const payload = await apiRequest('/api/resumes', {
     method: 'POST',
     body: JSON.stringify(body),
   });
-  await applyParsedResume(payload);
+  if (state.currentUser === user) await applyParsedResume(payload, user);
 }
 
 function setResumePending(pending) {
@@ -2184,6 +2190,7 @@ elements.resumeFile.addEventListener('change', () => {
 
 elements.sampleResumeButton.addEventListener('click', async () => {
   if (elements.sampleResumeButton.disabled) return;
+  const user = state.currentUser;
   setResumePending(true);
   try {
     await submitResumeText({
@@ -2191,10 +2198,12 @@ elements.sampleResumeButton.addEventListener('click', async () => {
       rawText: SAMPLE_RESUME_TEXT,
     });
   } catch (error) {
-    state.parseStatus = error.message;
-    renderProfile();
+    if (state.currentUser === user) {
+      state.parseStatus = error.message;
+      renderProfile();
+    }
   } finally {
-    setResumePending(false);
+    if (state.currentUser === user) setResumePending(false);
   }
 });
 
@@ -2220,16 +2229,19 @@ elements.resumeUploadForm.addEventListener('submit', async (event) => {
   form.append('resume', file);
   state.parseStatus = '正在上传并解析 PDF...';
   renderProfile();
+  const user = state.currentUser;
   setResumePending(true);
 
   try {
     const payload = await apiRequest('/api/resumes', { method: 'POST', body: form });
-    await applyParsedResume(payload);
+    if (state.currentUser === user) await applyParsedResume(payload, user);
   } catch (error) {
-    state.parseStatus = error.message;
-    renderProfile();
+    if (state.currentUser === user) {
+      state.parseStatus = error.message;
+      renderProfile();
+    }
   } finally {
-    setResumePending(false);
+    if (state.currentUser === user) setResumePending(false);
   }
 });
 
