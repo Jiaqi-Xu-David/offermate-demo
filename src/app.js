@@ -543,10 +543,22 @@ function renderResumeHistory() {
       remove.textContent = '删除记录';
       remove.setAttribute('aria-label', `删除简历记录 ${run.fileName}`);
       remove.addEventListener('click', async () => {
-        if (!window.confirm(`确定删除「${run.fileName}」及其匹配记录吗？此操作无法撤销。`)) return;
+        if (remove.disabled || !window.confirm(`确定删除「${run.fileName}」及其匹配记录吗？此操作无法撤销。`)) return;
+        const user = state.currentUser;
         remove.disabled = true;
+        let confirmed = false;
         try {
-          await apiRequest(`/api/resumes?resumeId=${encodeURIComponent(run.resumeId)}`, { method: 'DELETE' });
+          const payload = await apiRequest(`/api/resumes?resumeId=${encodeURIComponent(run.resumeId)}`, { method: 'DELETE' });
+          if (state.currentUser !== user) return;
+          if (payload.deleted !== true || payload.resumeId !== run.resumeId) {
+            throw new Error('服务器未确认删除结果，请刷新页面后核实简历状态。');
+          }
+          confirmed = true;
+          state.history = {
+            ...state.history,
+            resumes: (state.history.resumes ?? []).filter((resume) => resume.id !== run.resumeId),
+            matchRuns: (state.history.matchRuns ?? []).filter((item) => item.resumeId !== run.resumeId),
+          };
           state.applications = state.applications.map((application) => application.resumeId === run.resumeId
             ? { ...application, resumeId: null }
             : application);
@@ -555,11 +567,16 @@ function renderResumeHistory() {
           state.resumeText = '';
           state.resumeFileName = '';
           await refreshStudentHistory();
+          if (state.currentUser !== user) return;
           state.parseStatus = state.hasParsedResume ? '记录已删除，已加载上一份简历。' : DEFAULT_PARSE_STATUS;
           render();
         } catch (error) {
-          state.parseStatus = error.message;
-          renderProfile();
+          if (state.currentUser !== user) return;
+          state.parseStatus = confirmed ? '记录已删除，但历史记录刷新失败，请刷新页面重新加载。' : error.message;
+          if (confirmed) render();
+          else renderProfile();
+        } finally {
+          remove.disabled = false;
         }
       });
       item.append(title, meta, remove);

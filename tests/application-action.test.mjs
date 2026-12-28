@@ -184,3 +184,32 @@ test('an application response is shown only on its originating vacancy and ignor
   assert.equal(state.applicationPendingJobId, 'b');
   assert.equal(state.applicationNotice, '');
 });
+
+test('resume deletion preserves data on unconfirmed responses and allows retry', async () => {
+  const source = await readFile(new URL('../src/app.js', import.meta.url), 'utf8');
+  const body = source.slice(source.indexOf('function renderResumeHistory()'), source.indexOf('\nfunction appendResumeLine('));
+  const node = () => ({ children: [], append(...children) { this.children.push(...children); }, setAttribute() {}, addEventListener(_name, handler) { this.click = handler; }, replaceChildren(...children) { this.children = children; } });
+  const elements = { resumeHistoryList: node() };
+  const resume = { id: 'resume-1', fileName: 'cv.pdf' };
+  const run = { resumeId: resume.id, fileName: resume.fileName, createdAt: '2026-11-30T10:00:00Z' };
+  const state = { currentUser: { name: '测试用户' }, history: { resumes: [resume], matchRuns: [run] }, applications: [{ jobId: 'a', resumeId: resume.id }], hasParsedResume: true, resumeText: '简历内容' };
+  let response = { deleted: true, resumeId: 'different' };
+  const render = new Function('elements', 'state', 'document', 'window', 'apiRequest', 'createEmptyProfile', 'refreshStudentHistory', 'DEFAULT_PARSE_STATUS', 'render', 'renderProfile', body + '; return renderResumeHistory;')(
+    elements, state, { createElement: node }, { confirm: () => true }, async () => response, () => ({}), async () => { throw new Error('offline'); }, '等待简历', () => {}, () => {},
+  );
+  render();
+  const button = elements.resumeHistoryList.children[0].children[2];
+  await button.click();
+  assert.equal(button.disabled, false);
+  assert.deepEqual(state.history.resumes, [resume]);
+  assert.equal(state.applications[0].resumeId, resume.id);
+  assert.equal(state.hasParsedResume, true);
+  assert.match(state.parseStatus, /未确认/);
+  response = { deleted: true, resumeId: resume.id };
+  await button.click();
+  assert.deepEqual(state.history.resumes, []);
+  assert.deepEqual(state.history.matchRuns, []);
+  assert.equal(state.applications[0].resumeId, null);
+  assert.equal(state.hasParsedResume, false);
+  assert.match(state.parseStatus, /已删除.*刷新/);
+});
