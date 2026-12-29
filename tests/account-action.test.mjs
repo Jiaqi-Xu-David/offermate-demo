@@ -127,3 +127,33 @@ test('account creation ignores stale responses and requires the requested accoun
   assert.match(state.accountResult, /已创建账号/);
   assert.equal(elements.accountPassword.value, '');
 });
+
+test('account deletion cannot change a different administrator session after a late response', async () => {
+  const source = await readFile(new URL('../src/app.js', import.meta.url), 'utf8');
+  const body = source.slice(source.indexOf('function createAccountUserCard('), source.indexOf('\nfunction renderAccountUsers('));
+  const node = () => ({ children: [], append(...children) { this.children.push(...children); }, addEventListener(_name, handler) { this.click = handler; } });
+  const oldAdmin = { id: 'old-admin', role: 'admin' };
+  const target = { id: 'target', email: 'target@example.test', name: '测试账号', role: 'student' };
+  const state = { currentUser: oldAdmin, accountUsers: [target] };
+  let finish, reject;
+  let renders = 0;
+  const card = new Function('state', 'document', 'window', 'apiRequest', 'renderAccountUsers', 'getRoleLabel', body + '; return createAccountUserCard;')(
+    state, { createElement: node }, { confirm: () => true }, () => new Promise((resolve, fail) => { finish = resolve; reject = fail; }),
+    () => { renders += 1; }, (role) => role,
+  );
+  for (const failed of [false, true]) {
+    state.currentUser = oldAdmin;
+    const button = card(target).children[1].children[1];
+    const pending = button.click();
+    assert.equal(button.disabled, true);
+    state.currentUser = { id: 'new-admin', role: 'admin' };
+    const current = [target, { id: 'other' }];
+    state.accountUsers = current;
+    state.accountResult = '新会话';
+    if (failed) reject(new Error('old error')); else finish({ deletedId: target.id });
+    await pending;
+    assert.equal(state.accountUsers, current);
+    assert.equal(state.accountResult, '新会话');
+    assert.equal(renders, 0);
+  }
+});
