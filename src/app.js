@@ -1937,7 +1937,12 @@ async function refreshHrCandidates() {
   if (user?.role !== 'hr') return;
   const payload = await apiRequest('/api/hr/candidates');
   if (state.currentUser !== user) return;
-  const uploaded = (payload.uploadedCandidates ?? []).map(mapUploadedCandidate);
+  if (!Array.isArray(payload?.uploadedCandidates) || payload.uploadedCandidates.some((candidate) =>
+    typeof candidate?.id !== 'string' || !candidate.id.trim()
+  )) {
+    throw new Error('服务器未返回有效候选人列表，请稍后重试。');
+  }
+  const uploaded = payload.uploadedCandidates.map(mapUploadedCandidate);
   refreshHrCandidateMatches(uploaded);
 }
 
@@ -1946,7 +1951,12 @@ async function refreshAccountUsers() {
   if (user?.role !== 'admin') return;
   const payload = await apiRequest('/api/admin/users');
   if (state.currentUser !== user) return;
-  state.accountUsers = payload.users ?? [];
+  if (!Array.isArray(payload?.users) || payload.users.some((account) =>
+    typeof account?.id !== 'string' || !account.id.trim()
+  )) {
+    throw new Error('服务器未返回有效账号列表，请稍后重试。');
+  }
+  state.accountUsers = payload.users;
 }
 
 async function refreshRoleData() {

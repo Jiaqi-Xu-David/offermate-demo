@@ -45,3 +45,31 @@ test('a role refresh stops after the active account changes', async () => {
   assert.equal(historyCalls, 0);
   assert.equal(applicationCalls, 0);
 });
+
+test('invalid HR and admin list responses preserve confirmed records, while genuine empty lists clear them', async () => {
+  const body = source.slice(source.indexOf('async function refreshHrCandidates()'), source.indexOf('\nasync function refreshRoleData('));
+  const state = { currentUser: null, candidates: [], accountUsers: [] };
+  let payload;
+  const handlers = new Function('state', 'apiRequest', 'mapUploadedCandidate', 'refreshHrCandidateMatches', body + '; return { refreshHrCandidates, refreshAccountUsers };')(
+    state, async () => payload, (item) => item, (items) => { state.candidates = items; },
+  );
+  for (const [role, action, key, field] of [
+    ['hr', 'refreshHrCandidates', 'candidates', 'uploadedCandidates'],
+    ['admin', 'refreshAccountUsers', 'accountUsers', 'users'],
+  ]) {
+    state.currentUser = { role, id: 'active' };
+    const previous = [{ id: 'confirmed' }];
+    state[key] = previous;
+    for (const invalid of [{}, { [field]: null }, { [field]: {} }, { [field]: [null] }, { [field]: [{ id: ' ' }] }]) {
+      payload = invalid;
+      await assert.rejects(handlers[action](), /未返回有效/);
+      assert.equal(state[key], previous);
+    }
+    payload = { [field]: [{ id: 'new-record' }] };
+    await handlers[action]();
+    assert.deepEqual(state[key], [{ id: 'new-record' }]);
+    payload = { [field]: [] };
+    await handlers[action]();
+    assert.deepEqual(state[key], []);
+  }
+});
