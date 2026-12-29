@@ -108,3 +108,31 @@ test('late student resume responses cannot restore the previous account data', a
   assert.equal(state.resumeText, '');
   assert.equal(renders, 0);
 });
+
+test('a confirmed upload remains visible and recorded when the history refresh fails', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const source = await readFile(new URL('../src/app.js', import.meta.url), 'utf8');
+  const body = source.slice(source.indexOf('async function applyParsedResume('), source.indexOf('\nasync function submitResumeText('));
+  const user = { role: 'student', id: 'test-user' };
+  const previous = { id: 'old-resume' };
+  const state = { currentUser: user, history: { resumes: [previous], matchRuns: [] } };
+  const payload = {
+    resume: { id: 'resume-new', profile: { name: '测试学生' }, fileName: 'cv.pdf', rawText: '测试简历文本', createdAt: '2026-12-29T07:00:00Z' },
+    run: { id: 'match-new', createdAt: '2026-12-29T07:00:00Z', scores: [{ job: { id: 'job-1', title: '研发工程师' }, score: 82 }] },
+  };
+  let renders = 0;
+  const apply = new Function('state', 'repairProfileFromRawText', 'buildResumeParseStatus', 'refreshStudentHistory', 'render', body + '; return applyParsedResume;')(
+    state, (profile) => profile, () => '解析完成', async () => { throw new Error('offline'); }, () => { renders += 1; },
+  );
+  await apply(payload);
+  assert.equal(state.hasParsedResume, true);
+  assert.equal(state.resumeText, payload.resume.rawText);
+  assert.match(state.parseStatus, /解析完成.*历史记录刷新失败/);
+  assert.deepEqual(state.history.resumes, [payload.resume, previous]);
+  assert.equal(state.history.matchRuns[0].resumeId, payload.resume.id);
+  assert.equal(state.history.matchRuns[0].scores[0].title, '研发工程师');
+  assert.equal(renders, 1);
+  await apply(payload);
+  assert.equal(state.history.resumes.length, 2);
+  assert.equal(state.history.matchRuns.length, 1);
+});

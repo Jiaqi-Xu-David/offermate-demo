@@ -1866,6 +1866,9 @@ async function refreshStudentHistory() {
   if (user?.role !== 'student') return;
   const history = await apiRequest('/api/resumes');
   if (state.currentUser !== user) return;
+  if (!Array.isArray(history.resumes) || !Array.isArray(history.matchRuns)) {
+    throw new Error('服务器未返回有效简历历史记录，请稍后重试。');
+  }
   state.history = history;
   const latestResume = state.history.resumes?.[0];
   const latestProfile = latestResume?.profile;
@@ -2170,7 +2173,31 @@ async function applyParsedResume(payload, user = state.currentUser) {
   state.resumeFileName = payload.resume.fileName ?? '';
   state.hasParsedResume = Boolean(state.resumeText.trim());
   state.parseStatus = buildResumeParseStatus(payload.resume, state.profile);
-  await refreshStudentHistory();
+  const resume = payload.resume;
+  const run = payload.run;
+  if (resume.id && run?.id && Array.isArray(run.scores)) {
+    const matchRun = {
+      id: run.id,
+      resumeId: resume.id,
+      fileName: resume.fileName,
+      createdAt: run.createdAt,
+      scores: run.scores.map((score) => ({
+        ...score,
+        title: score.job?.title ?? score.title,
+      })),
+    };
+    state.history = {
+      ...state.history,
+      resumes: [resume, ...(state.history.resumes ?? []).filter((item) => item.id !== resume.id)],
+      matchRuns: [matchRun, ...(state.history.matchRuns ?? []).filter((item) => item.id !== run.id)],
+    };
+  }
+  try {
+    await refreshStudentHistory();
+  } catch (error) {
+    if (state.currentUser !== user) return;
+    state.parseStatus += ' 历史记录刷新失败，请刷新页面核实；当前解析结果已保留。';
+  }
   if (state.currentUser === user) render();
 }
 
