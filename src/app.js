@@ -2318,22 +2318,31 @@ elements.adminForm.addEventListener('submit', async (event) => {
 
 elements.accountUserForm.addEventListener('submit', async (event) => {
   event.preventDefault();
+  const currentUser = state.currentUser;
   await withPendingForm(elements.accountUserForm, async () => {
     try {
+      const email = elements.accountEmail.value.trim().toLowerCase();
+      const role = elements.accountRole.value;
       const payload = await apiRequest('/api/admin/users', {
         method: 'POST',
         body: JSON.stringify({
           name: elements.accountName.value,
-          email: elements.accountEmail.value,
-          role: elements.accountRole.value,
+          email,
+          role,
           password: elements.accountPassword.value,
         }),
       });
+      if (state.currentUser !== currentUser) return;
+      if (typeof payload?.user?.id !== 'string' || !payload.user.id.trim() ||
+          payload.user.email !== email || payload.user.role !== role) {
+        throw new Error('服务器未确认所请求的账号，请刷新账号列表核实后再提交。');
+      }
       state.accountResult = `已创建账号：${payload.user.email}（${getRoleLabel(payload.user.role)}）`;
       state.accountUsers = [payload.user, ...state.accountUsers.filter((user) => user.id !== payload.user.id)];
       elements.accountPassword.value = '';
       renderAccountUsers();
     } catch (error) {
+      if (state.currentUser !== currentUser) return;
       state.accountResult = error.message;
       renderAccountUsers();
     }

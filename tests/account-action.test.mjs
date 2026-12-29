@@ -73,3 +73,57 @@ test('account deletion requires confirmation and removes only a server-confirmed
   await card(other).children[1].children[1].click();
   assert.equal(calls.length, 2);
 });
+
+test('account creation ignores stale responses and requires the requested account confirmation', async () => {
+  const source = await readFile(new URL('../src/app.js', import.meta.url), 'utf8');
+  const start = source.indexOf("elements.accountUserForm.addEventListener('submit'");
+  const end = source.indexOf('\nrenderResumePlaceholder();', start);
+  let handler, finish, reject;
+  const attributes = new Map();
+  const original = { id: 'admin-one', role: 'admin' };
+  const state = { currentUser: original, accountUsers: [] };
+  let renders = 0;
+  const elements = {
+    accountUserForm: {
+      addEventListener: (_name, callback) => { handler = callback; },
+      getAttribute: (key) => attributes.get(key) ?? null,
+      setAttribute: (key, value) => attributes.set(key, value),
+      removeAttribute: (key) => attributes.delete(key),
+      querySelectorAll: () => [],
+    },
+    accountName: { value: '招聘同事' }, accountEmail: { value: ' HR@example.test ' },
+    accountRole: { value: 'hr' }, accountPassword: { value: 'example-password' },
+  };
+  new Function('elements', 'state', 'apiRequest', 'renderAccountUsers', 'getRoleLabel', 'withPendingForm', source.slice(start, end))(
+    elements, state, () => new Promise((resolve, fail) => { finish = resolve; reject = fail; }),
+    () => { renders += 1; }, (role) => role, withPendingForm,
+  );
+  const event = { preventDefault() {} };
+  const user = { id: 'created-hr', email: 'hr@example.test', role: 'hr' };
+  for (const failed of [false, true]) {
+    state.currentUser = original;
+    const pending = handler(event);
+    state.currentUser = { id: 'admin-two', role: 'admin' };
+    state.accountResult = '新会话';
+    if (failed) reject(new Error('old error')); else finish({ user });
+    await pending;
+    assert.deepEqual(state.accountUsers, []);
+    assert.equal(state.accountResult, '新会话');
+    assert.equal(elements.accountPassword.value, 'example-password');
+    assert.equal(renders, 0);
+  }
+  for (const payload of [{}, { user: { ...user, id: ' ' } }, { user: { ...user, email: 'other@example.test' } }, { user: { ...user, role: 'admin' } }]) {
+    const pending = handler(event);
+    finish(payload);
+    await pending;
+    assert.deepEqual(state.accountUsers, []);
+    assert.match(state.accountResult, /未确认.*刷新/);
+    assert.equal(elements.accountPassword.value, 'example-password');
+  }
+  const pending = handler(event);
+  finish({ user });
+  await pending;
+  assert.deepEqual(state.accountUsers, [user]);
+  assert.match(state.accountResult, /已创建账号/);
+  assert.equal(elements.accountPassword.value, '');
+});
