@@ -1848,7 +1848,9 @@ function renderAnalysis() {
 }
 
 async function refreshJobs() {
+  const user = state.currentUser;
   const payload = await apiRequest('/api/jobs');
+  if (state.currentUser !== user) return;
   if (!Array.isArray(payload.jobs)) throw new Error('服务器未返回有效岗位列表，请稍后重试。');
   const apiJobs = payload.jobs.map(enrichJob);
   state.jobs = state.customJob
@@ -1884,8 +1886,10 @@ async function refreshStudentHistory() {
 }
 
 async function refreshStudentApplications() {
-  if (state.currentUser?.role !== 'student') return;
+  const user = state.currentUser;
+  if (user?.role !== 'student') return;
   const payload = await apiRequest('/api/applications');
+  if (state.currentUser !== user) return;
   if (!Array.isArray(payload.applications) || payload.applications.some((application) =>
     typeof application?.id !== 'string' || !application.id.trim() ||
     typeof application.jobId !== 'string' || !application.jobId.trim() ||
@@ -1926,25 +1930,34 @@ function refreshHrCandidateMatches(candidates) {
 }
 
 async function refreshHrCandidates() {
-  if (state.currentUser?.role !== 'hr') return;
+  const user = state.currentUser;
+  if (user?.role !== 'hr') return;
   const payload = await apiRequest('/api/hr/candidates');
+  if (state.currentUser !== user) return;
   const uploaded = (payload.uploadedCandidates ?? []).map(mapUploadedCandidate);
   refreshHrCandidateMatches(uploaded);
 }
 
 async function refreshAccountUsers() {
-  if (state.currentUser?.role !== 'admin') return;
+  const user = state.currentUser;
+  if (user?.role !== 'admin') return;
   const payload = await apiRequest('/api/admin/users');
+  if (state.currentUser !== user) return;
   state.accountUsers = payload.users ?? [];
 }
 
 async function refreshRoleData() {
-  const actions = refreshActionsForRole(state.currentUser?.role);
-  if (actions.includes('jobs')) await refreshJobs();
-  if (actions.includes('history')) await refreshStudentHistory();
-  if (actions.includes('applications')) await refreshStudentApplications();
-  if (actions.includes('candidates')) await refreshHrCandidates();
-  if (actions.includes('accounts')) await refreshAccountUsers();
+  const user = state.currentUser;
+  const actions = refreshActionsForRole(user?.role);
+  try {
+    if (actions.includes('jobs') && state.currentUser === user) await refreshJobs();
+    if (actions.includes('history') && state.currentUser === user) await refreshStudentHistory();
+    if (actions.includes('applications') && state.currentUser === user) await refreshStudentApplications();
+    if (actions.includes('candidates') && state.currentUser === user) await refreshHrCandidates();
+    if (actions.includes('accounts') && state.currentUser === user) await refreshAccountUsers();
+  } catch (error) {
+    if (state.currentUser === user) throw error;
+  }
 }
 
 function render() {
@@ -1966,7 +1979,7 @@ function render() {
 async function enterApp(user) {
   setAuthenticatedUser(user);
   await refreshRoleData();
-  render();
+  if (state.currentUser === user) render();
 }
 
 async function bootstrapSession() {
