@@ -2287,6 +2287,7 @@ elements.resumeUploadForm.addEventListener('submit', async (event) => {
 
 elements.adminForm.addEventListener('submit', async (event) => {
   event.preventDefault();
+  const user = state.currentUser;
   await withPendingForm(elements.adminForm, async () => {
     try {
       const payload = await apiRequest('/api/jobs', {
@@ -2297,6 +2298,10 @@ elements.adminForm.addEventListener('submit', async (event) => {
           description: elements.adminDescription.value,
         }),
       });
+      if (state.currentUser !== user) return;
+      if (typeof payload?.job?.id !== 'string' || !payload.job.id.trim()) {
+        throw new Error('服务器未确认岗位创建，请刷新岗位列表核实后再提交。');
+      }
       const newJob = enrichJob(payload.job);
       state.jobs = [newJob, ...state.jobs.filter((job) => job.id !== newJob.id)];
       refreshHrCandidateMatches(state.candidates);
@@ -2304,6 +2309,7 @@ elements.adminForm.addEventListener('submit', async (event) => {
       render();
       elements.adminDialog.close();
     } catch (error) {
+      if (state.currentUser !== user) return;
       state.adminResult = error.message;
       renderAdminJobs();
     }
