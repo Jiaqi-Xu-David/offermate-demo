@@ -233,26 +233,43 @@ function getRoleLabel(role) {
   return { student: '求职者', hr: 'HR', admin: '管理员' }[role] ?? role;
 }
 
+function resetRoleWorkspaceState() {
+  state.jobs = [];
+  state.candidates = [];
+  state.accountUsers = [];
+  state.selectedJobId = '';
+  state.selectedCandidateId = '';
+  state.rankings = [];
+  state.adminResult = '粘贴 JD 后，会自动抽取岗位能力标签并加入岗位池。';
+  state.accountResult = '新增后即可用该邮箱和密码登录。';
+  elements.sessionStatus.textContent = '';
+  elements.adminForm?.reset();
+  elements.accountUserForm?.reset();
+  elements.customJdForm?.reset();
+}
+
 function setAuthenticatedUser(user) {
+  elements.appShell.hidden = true;
+  elements.loginScreen.hidden = false;
   state.currentUser = user;
+  resetRoleWorkspaceState();
   state.mode = user.role === 'admin' ? 'account-admin' : user.role === 'hr' ? 'admin' : 'student';
-  if (user.role === 'student') {
-    resetStudentWorkspaceState(user.name);
-  } else if (user.role === 'hr') {
+  if (user.role === 'student') resetStudentWorkspaceState(user.name);
+  else resetStudentWorkspaceState();
+  if (user.role === 'hr') {
     state.hrCandidateFilters = { query: '', stage: 'all' };
     elements.hrCandidateSearch.value = '';
     elements.hrCandidateStage.value = 'all';
   }
-  elements.loginScreen.hidden = true;
-  elements.appShell.hidden = false;
   elements.authUserName.textContent = user.name;
   elements.authRoleLabel.textContent = getRoleLabel(user.role);
 }
 
 function showLogin(message = '') {
+  elements.appShell.hidden = true;
   state.currentUser = null;
   resetStudentWorkspaceState();
-  elements.appShell.hidden = true;
+  resetRoleWorkspaceState();
   elements.loginScreen.hidden = false;
   elements.loginError.textContent = message;
 }
@@ -1992,7 +2009,10 @@ function render() {
 async function enterApp(user) {
   setAuthenticatedUser(user);
   await refreshRoleData();
-  if (state.currentUser === user) render();
+  if (state.currentUser !== user) return;
+  render();
+  elements.loginScreen.hidden = true;
+  elements.appShell.hidden = false;
 }
 
 async function bootstrapSession() {
