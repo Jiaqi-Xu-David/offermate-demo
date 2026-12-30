@@ -94,13 +94,15 @@ test('resume advice and tailored snippets only reuse facts present in the resume
   assert.ok(!advice.nextActions.some((item) => /补充 SQL/.test(item)));
 });
 
-test('treats adjacent product operations evidence as a viable role match', () => {
+test('recognizes adjacent product operations evidence without inflating the score from overlapping aliases', () => {
   const targetJob = JOBS.find((job) => job.id === 'product-ops-intern');
   const analysis = analyzeJobFit(STUDENT_PROFILE, targetJob);
 
-  assert.ok(analysis.score >= 65);
-  assert.equal(analysis.level, '可投递');
+  // 转化漏斗 mentions count once each, rather than once per overlapping alias.
+  assert.equal(analysis.score, 64);
+  assert.equal(analysis.level, '暂缓');
   assert.ok(analysis.matchedTags.includes('问卷调研'));
+  assert.equal(STUDENT_PROFILE.skillEvidence['转化漏斗'].count, 2);
 });
 
 test('parses the realistic sample resume into a student profile', () => {
@@ -2511,7 +2513,7 @@ test('builds an HR candidate summary with score and strongest evidence', () => {
   const candidate = CANDIDATES.find((item) => item.id === 'davide');
   const summary = buildCandidateMatchSummary(candidate, JOBS);
 
-  assert.equal(summary, '最佳已投：数据分析实习生 82分 · 强项：SQL');
+  assert.equal(summary, '最佳已投：数据分析实习生 81分 · 强项：SQL');
 });
 
 test('builds compact HR fit highlights from matched tags and top gaps', () => {

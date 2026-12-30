@@ -49,3 +49,14 @@ test('job location inference never treats the entire JD as a city', () => {
   assert.equal(analyzeJobDescription({ title, city: '杭州', description: '工作地点：深圳。' + description }).city, '杭州');
   assert.equal(analyzeJobDescription({ title, city: '', description: '杭州/远程。' + description }).city, '杭州/远程');
 });
+
+test('one physical skill mention is counted once even when aliases overlap', async () => {
+  const { parseResumeText } = await import('../src/matcher.js');
+  const single = parseResumeText('王同学\n核心技能：MySQL、Google Looker Studio、MS Excel');
+  assert.equal(single.skillEvidence.SQL.count, 1);
+  assert.equal(single.skillEvidence.Looker.count, 1);
+  assert.equal(single.skillEvidence.Excel.count, 1);
+  assert.equal(single.skillEvidence.SQL.level, '基础');
+  const repeat = parseResumeText('王同学\n核心技能：MySQL、SQL\n项目经历：使用 MySQL 管理数据库。');
+  assert.equal(repeat.skillEvidence.SQL.count, 3);
+});

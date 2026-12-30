@@ -1045,19 +1045,31 @@ function extractCompositeCapabilities(text, signalKey = 'jdSignals') {
   }));
 }
 
-function countTermOccurrences(text, term) {
+function findDistinctTermMatches(text, term) {
   const aliases = [term, ...(KEYWORD_ALIASES[term] ?? [])];
-  return aliases.reduce((sum, candidate) => sum + findTermMatches(text, term, candidate).length, 0);
+  const ranges = aliases.flatMap((candidate) => findTermMatches(text, term, candidate))
+    .sort((a, b) => a.start - b.start || b.end - a.end);
+  const distinct = [];
+  for (const range of ranges) {
+    const previous = distinct.at(-1);
+    if (previous && range.start < previous.end) {
+      previous.end = Math.max(previous.end, range.end);
+    } else {
+      distinct.push({ start: range.start, end: range.end });
+    }
+  }
+  return distinct;
+}
+
+function countTermOccurrences(text, term) {
+  return findDistinctTermMatches(text, term).length;
 }
 
 function findTermWindows(text, term, radius = 18) {
-  const aliases = [term, ...(KEYWORD_ALIASES[term] ?? [])];
-  return aliases.flatMap((candidate) => {
-    return findTermMatches(text, term, candidate).map((match) => {
-      const start = Math.max(0, match.start - radius);
-      const end = Math.min(text.length, match.end + radius);
-      return text.slice(start, end);
-    });
+  return findDistinctTermMatches(text, term).map((match) => {
+    const start = Math.max(0, match.start - radius);
+    const end = Math.min(text.length, match.end + radius);
+    return text.slice(start, end);
   });
 }
 
