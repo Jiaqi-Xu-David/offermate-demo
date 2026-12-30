@@ -2075,20 +2075,35 @@ elements.registerForm.addEventListener('submit', async (event) => {
       return;
     }
 
+    const email = elements.registerEmail.value.trim().toLowerCase();
+    let payload;
     try {
-      const payload = await apiRequest('/api/register', {
+      payload = await apiRequest('/api/register', {
         method: 'POST',
         body: JSON.stringify({
           name: elements.registerName.value,
-          email: elements.registerEmail.value,
+          email,
           password: elements.registerPassword.value,
           confirmPassword: elements.registerConfirmPassword.value,
         }),
       });
-      elements.registerDialog.close();
-      await enterApp(payload.user);
     } catch (error) {
       elements.registerError.textContent = error.message;
+      return;
+    }
+    if (typeof payload?.user?.id !== 'string' || !payload.user.id.trim() || payload.user.role !== 'student' ||
+        payload.user.email !== email) {
+      elements.registerError.textContent = '服务器未确认注册结果，请先尝试登录核实，避免重复注册。';
+      return;
+    }
+    elements.loginEmail.value = payload.user.email;
+    elements.registerPassword.value = '';
+    elements.registerConfirmPassword.value = '';
+    elements.registerDialog.close();
+    try {
+      await enterApp(payload.user);
+    } catch (error) {
+      showLogin(`注册成功，但工作台未能加载，请登录重试：${error.message}`);
     }
   });
 });
