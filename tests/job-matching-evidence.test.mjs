@@ -60,3 +60,17 @@ test('one physical skill mention is counted once even when aliases overlap', asy
   const repeat = parseResumeText('王同学\n核心技能：MySQL、SQL\n项目经历：使用 MySQL 管理数据库。');
   assert.equal(repeat.skillEvidence.SQL.count, 3);
 });
+
+test('partial language coverage is identified separately from complete coverage', () => {
+  const job = analyzeJobDescription({ title: '研发助理', city: '杭州', description: '需要 SQL，英语 CET-6，能够阅读英文技术文档和进行英语口语沟通。' });
+  assert.equal(job.languageRequirements.length, 3);
+  const dimension = (languages) => getScoreBreakdown({ ...STUDENT_PROFILE, languages }, job).find((item) => item.label === '语言要求');
+  const partial = dimension(['英文文档阅读']);
+  assert.equal(partial.points, 3);
+  assert.match(partial.detail, /1\/3.*部分/);
+  assert.doesNotMatch(partial.detail, /^语言能力满足 JD 要求$/);
+  assert.equal(dimension(['英语 CET-6', '英文文档阅读', '英语口语沟通']).points, 5);
+  assert.equal(dimension(['英语 CET-6', '英文文档阅读', '英语口语沟通']).detail, '语言能力满足 JD 要求');
+  assert.equal(dimension([]).points, 0);
+  assert.match(dimension([]).detail, /仍有差距/);
+});

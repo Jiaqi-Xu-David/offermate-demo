@@ -2161,9 +2161,11 @@ function scoreLanguageDimension(profile, job) {
     points: matchedLanguages.length === requirements.length ? 5 : matchedLanguages.length > 0 ? 3 : 0,
     matchedLanguages,
     detail:
-      matchedLanguages.length > 0
+      matchedLanguages.length === requirements.length
         ? '语言能力满足 JD 要求'
-        : '语言能力与 JD 要求仍有差距',
+        : matchedLanguages.length > 0
+          ? `${matchedLanguages.length}/${requirements.length} 项语言要求已覆盖，仅满足部分要求，建议核实其余要求。`
+          : '语言能力与 JD 要求仍有差距',
   };
 }
 
