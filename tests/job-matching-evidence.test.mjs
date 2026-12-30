@@ -74,3 +74,20 @@ test('partial language coverage is identified separately from complete coverage'
   assert.equal(dimension([]).points, 0);
   assert.match(dimension([]).detail, /仍有差距/);
 });
+
+test('explicit multi-city vacancies preserve all options when scoring location fit', () => {
+  const description = '需要 SQL，负责业务数据整理。';
+  const explicit = analyzeJobDescription({ title: '研发助理', city: '上海/杭州/远程', description });
+  assert.equal(explicit.city, '上海/杭州/远程');
+  const labelled = analyzeJobDescription({ title: '研发助理', description: '工作地点：上海、杭州。' + description });
+  assert.equal(labelled.city, '上海/杭州');
+  const points = (cityPreferences, job) => getScoreBreakdown({ ...STUDENT_PROFILE, cityPreferences }, job)
+    .find((item) => item.label === '地点匹配').points;
+  for (const city of ['上海', '杭州']) {
+    assert.equal(points([city], explicit), 10);
+    assert.equal(points([city], labelled), 10);
+  }
+  assert.equal(points(['远程'], explicit), 10);
+  assert.equal(points(['远程'], labelled), 0);
+  assert.equal(points(['北京'], explicit), 0);
+});

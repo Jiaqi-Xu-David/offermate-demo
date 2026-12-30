@@ -1835,9 +1835,8 @@ function getLocationSignals(value) {
 
 function normalizeJobCityLabel(value) {
   const signals = getLocationSignals(value);
-  if (signals.cities.length && signals.remote) return `${signals.cities[0]}/远程`;
-  if (signals.cities.length) return signals.cities[0];
-  if (signals.remote) return '远程';
+  const locations = [...signals.cities, ...(signals.remote ? ['远程'] : [])];
+  if (locations.length) return locations.join('/');
   return String(value ?? '').trim();
 }
 
@@ -2521,7 +2520,8 @@ function inferJobCityFromText(text) {
   const explicit = source.match(/(?:工作地点|办公地点|地点|城市|\bbase\b)[ \t]*[：:][ \t]*([^\n。；;]+)/i);
   if (explicit) return normalizeJobCityLabel(explicit[1]);
   const signals = getLocationSignals(source);
-  return signals.cities.length || signals.remote ? normalizeJobCityLabel(source) : '';
+  // Unlabelled JD text may mention cities for reasons other than work location.
+  return [signals.cities[0], signals.remote ? '远程' : ''].filter(Boolean).join('/');
 }
 
 export function analyzeJobDescription({ title, city, description, company = COMPANY.name }) {
