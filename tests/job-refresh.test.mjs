@@ -59,3 +59,49 @@ test('empty job pool disables snippet generation and HR interview questions', ()
   interview({ profile: {} }, { submittedJobs: [], suggestedJobs: [] });
   assert.match(elements.interviewQuestionList.children[0].textContent, /暂无岗位/);
 });
+
+test('manual vacancy refresh blocks duplicates, keeps resume status and ignores obsolete results', async () => {
+  const body = source.slice(source.indexOf("elements.refreshJobsButton.addEventListener('click'"), source.indexOf("\nelements.customJdForm.addEventListener"));
+  const original = { id: 'student-1', role: 'student' };
+  const state = { currentUser: original, parseStatus: '简历已解析' };
+  let handler, finish, reject;
+  let requests = 0, renders = 0;
+  const elements = {
+    refreshJobsButton: { disabled: false, textContent: '刷新岗位', addEventListener: (_, callback) => { handler = callback; } },
+    jobRefreshStatus: { textContent: '' },
+  };
+  new Function('elements', 'state', 'refreshJobs', 'renderJobs', 'renderAnalysis', 'renderProfile', body)(
+    elements, state, () => { requests += 1; return new Promise((resolve, fail) => { finish = resolve; reject = fail; }); },
+    () => { renders += 1; }, () => { renders += 1; }, () => { renders += 1; },
+  );
+  const first = handler();
+  assert.equal(elements.refreshJobsButton.disabled, true);
+  await handler();
+  assert.equal(requests, 1);
+  reject(new Error('网络不可用'));
+  await first;
+  assert.equal(state.parseStatus, '简历已解析');
+  assert.match(elements.jobRefreshStatus.textContent, /刷新失败.*网络不可用/);
+  assert.equal(elements.refreshJobsButton.disabled, false);
+  assert.equal(renders, 0);
+  const second = handler();
+  finish();
+  await second;
+  assert.equal(renders, 2);
+  assert.match(elements.jobRefreshStatus.textContent, /已更新/);
+  for (const failed of [false, true]) {
+    state.currentUser = original;
+    const pending = handler();
+    state.currentUser = { id: 'student-2', role: 'student' };
+    elements.jobRefreshStatus.textContent = '新会话';
+    elements.refreshJobsButton.disabled = true;
+    elements.refreshJobsButton.textContent = '新会话处理中';
+    if (failed) reject(new Error('old error')); else finish();
+    await pending;
+    assert.equal(renders, 2);
+    assert.equal(elements.jobRefreshStatus.textContent, '新会话');
+    assert.equal(elements.refreshJobsButton.textContent, '新会话处理中');
+    assert.equal(elements.refreshJobsButton.disabled, true);
+    elements.refreshJobsButton.disabled = false;
+  }
+});

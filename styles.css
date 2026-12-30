@@ -1164,6 +1164,16 @@ button:disabled {
   gap: 10px;
 }
 
+.job-refresh-status {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.job-refresh-status:not(:empty) {
+  margin-bottom: 12px;
+}
+
 .job-list {
   display: grid;
   gap: 12px;

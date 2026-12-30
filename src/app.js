@@ -146,6 +146,7 @@ const elements = {
   jobCount: document.querySelector('#job-count'),
   jobList: document.querySelector('#job-list'),
   refreshJobsButton: document.querySelector('#refresh-jobs-button'),
+  jobRefreshStatus: document.querySelector('#job-refresh-status'),
   customJdForm: document.querySelector('#custom-jd-form'),
   customJdJobTitle: document.querySelector('#custom-jd-job-title'),
   customJdCity: document.querySelector('#custom-jd-city'),
@@ -226,6 +227,11 @@ function resetStudentWorkspaceState(name = '求职者') {
   if (elements.selectedFileName) elements.selectedFileName.textContent = '未选择文件';
   if (elements.resumeFile) elements.resumeFile.value = '';
   setResumePending(false);
+  if (elements.refreshJobsButton) {
+    elements.refreshJobsButton.disabled = false;
+    elements.refreshJobsButton.textContent = '刷新岗位';
+  }
+  if (elements.jobRefreshStatus) elements.jobRefreshStatus.textContent = '';
 }
 
 
@@ -2125,13 +2131,26 @@ elements.logoutButton.addEventListener('click', async () => {
 });
 
 elements.refreshJobsButton.addEventListener('click', async () => {
+  const user = state.currentUser;
+  if (user?.role !== 'student' || elements.refreshJobsButton.disabled) return;
+  elements.refreshJobsButton.disabled = true;
+  elements.refreshJobsButton.textContent = '正在刷新…';
+  elements.jobRefreshStatus.textContent = '正在获取最新岗位列表…';
   try {
     await refreshJobs();
+    if (state.currentUser !== user) return;
     renderJobs();
     renderAnalysis();
+    elements.jobRefreshStatus.textContent = '岗位列表已更新。';
   } catch (error) {
-    state.parseStatus = error.message;
-    renderProfile();
+    if (state.currentUser === user) {
+      elements.jobRefreshStatus.textContent = `岗位刷新失败：${error.message}`;
+    }
+  } finally {
+    if (state.currentUser === user) {
+      elements.refreshJobsButton.disabled = false;
+      elements.refreshJobsButton.textContent = '刷新岗位';
+    }
   }
 });
 
