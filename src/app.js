@@ -2237,31 +2237,43 @@ elements.adminDialog.addEventListener('click', (event) => {
 
 async function applyParsedResume(payload, user = state.currentUser) {
   if (state.currentUser !== user) return;
-  const rawText = payload.resume.rawText ?? payload.resume.profile?.rawResume ?? '';
-  state.profile = repairProfileFromRawText(payload.resume.profile, rawText);
-  state.resumeText = rawText;
-  state.resumeFileName = payload.resume.fileName ?? '';
-  state.hasParsedResume = Boolean(state.resumeText.trim());
-  state.parseStatus = buildResumeParseStatus(payload.resume, state.profile);
-  const resume = payload.resume;
-  const run = payload.run;
-  if (resume.id && run?.id && Array.isArray(run.scores)) {
-    const matchRun = {
-      id: run.id,
-      resumeId: resume.id,
-      fileName: resume.fileName,
-      createdAt: run.createdAt,
-      scores: run.scores.map((score) => ({
-        ...score,
-        title: score.job?.title ?? score.title,
-      })),
-    };
-    state.history = {
-      ...state.history,
-      resumes: [resume, ...(state.history.resumes ?? []).filter((item) => item.id !== resume.id)],
-      matchRuns: [matchRun, ...(state.history.matchRuns ?? []).filter((item) => item.id !== run.id)],
-    };
+  const resume = payload?.resume;
+  const run = payload?.run;
+  const rawText = resume?.rawText ?? resume?.profile?.rawResume ?? '';
+  if (
+    typeof resume?.id !== 'string' || !resume.id.trim() ||
+    !resume.profile || typeof resume.profile !== 'object' || Array.isArray(resume.profile) ||
+    typeof rawText !== 'string' || !rawText.trim() ||
+    typeof run?.id !== 'string' || !run.id.trim() ||
+    !Array.isArray(run.scores) || run.scores.some((score) =>
+      typeof score?.job?.id !== 'string' || !score.job.id.trim() ||
+      !Number.isFinite(score.score) || score.score < 0 || score.score > 100
+    )
+  ) {
+    throw new Error('服务器未确认简历解析和匹配结果，请刷新页面核实历史记录后再提交。');
   }
+  const profile = repairProfileFromRawText(payload.resume.profile, rawText);
+  const parseStatus = buildResumeParseStatus(resume, profile);
+  const matchRun = {
+    id: run.id,
+    resumeId: resume.id,
+    fileName: resume.fileName,
+    createdAt: run.createdAt,
+    scores: run.scores.map((score) => ({
+      ...score,
+      title: score.job?.title ?? score.title,
+    })),
+  };
+  state.profile = profile;
+  state.resumeText = rawText;
+  state.resumeFileName = resume.fileName ?? '';
+  state.hasParsedResume = true;
+  state.parseStatus = parseStatus;
+  state.history = {
+    ...state.history,
+    resumes: [resume, ...(state.history.resumes ?? []).filter((item) => item.id !== resume.id)],
+    matchRuns: [matchRun, ...(state.history.matchRuns ?? []).filter((item) => item.id !== run.id)],
+  };
   try {
     await refreshStudentHistory();
   } catch (error) {

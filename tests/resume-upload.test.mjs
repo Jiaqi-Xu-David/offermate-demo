@@ -136,3 +136,46 @@ test('a confirmed upload remains visible and recorded when the history refresh f
   assert.equal(state.history.resumes.length, 2);
   assert.equal(state.history.matchRuns.length, 1);
 });
+
+test('unconfirmed upload responses do not overwrite the current resume or match history', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const source = await readFile(new URL('../src/app.js', import.meta.url), 'utf8');
+  const body = source.slice(source.indexOf('async function applyParsedResume('), source.indexOf('\nasync function submitResumeText('));
+  const previous = { id: 'confirmed-resume', profile: { name: '现有简历' }, rawText: '现有简历正文' };
+  const history = { resumes: [previous], matchRuns: [{ id: 'confirmed-run' }] };
+  const state = { profile: previous.profile, history, resumeText: previous.rawText, resumeFileName: 'existing.pdf',
+    hasParsedResume: true, parseStatus: '已解析' };
+  const resume = { id: 'new-resume', profile: { name: '新简历' }, rawText: '新简历正文' };
+  const run = { id: 'new-run', scores: [{ job: { id: 'job-1', title: '研发' }, score: 80 }] };
+  let refreshes = 0, renders = 0;
+  const apply = new Function('state', 'repairProfileFromRawText', 'buildResumeParseStatus', 'refreshStudentHistory', 'render',
+    body + '; return applyParsedResume;')(state, (profile) => profile, () => '新解析', async () => { refreshes += 1; }, () => { renders += 1; });
+  for (const payload of [
+    { resume: { ...resume, id: '' }, run },
+    { resume: { ...resume, profile: null }, run },
+    { resume: { ...resume, profile: [] }, run },
+    { resume: { ...resume, rawText: 42 }, run },
+    { resume: { ...resume, rawText: ' ' }, run },
+    { resume, run: { ...run, id: ' ' } },
+    { resume, run: { ...run, scores: null } },
+    { resume, run: { ...run, scores: [null] } },
+    { resume, run: { ...run, scores: [{ job: { id: 'job-1' }, score: '80' }] } },
+    null,
+  ]) {
+    await assert.rejects(apply(payload), /未确认简历解析.*刷新/);
+    assert.equal(state.history, history);
+    assert.equal(state.profile, previous.profile);
+    assert.equal(state.resumeText, previous.rawText);
+    assert.equal(state.resumeFileName, 'existing.pdf');
+    assert.equal(state.parseStatus, '已解析');
+    assert.equal(state.hasParsedResume, true);
+  }
+  assert.equal(refreshes, 0);
+  assert.equal(renders, 0);
+  await apply({ resume, run: { ...run, scores: [] } });
+  assert.equal(state.profile, resume.profile);
+  assert.equal(state.history.resumes[0], resume);
+  assert.deepEqual(state.history.matchRuns[0].scores, []);
+  assert.equal(refreshes, 1);
+  assert.equal(renders, 1);
+});
