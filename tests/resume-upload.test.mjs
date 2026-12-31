@@ -179,3 +179,39 @@ test('unconfirmed upload responses do not overwrite the current resume or match 
   assert.equal(refreshes, 1);
   assert.equal(renders, 1);
 });
+
+test('malformed history records cannot replace a confirmed resume or expose unusable deletion controls', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const source = await readFile(new URL('../src/app.js', import.meta.url), 'utf8');
+  const body = source.slice(source.indexOf('async function refreshStudentHistory('), source.indexOf('\nasync function refreshStudentApplications('));
+  const resume = { id: 'confirmed', profile: { name: '现有简历' }, rawText: '现有正文', fileName: 'cv.pdf' };
+  const run = { id: 'run-1', resumeId: resume.id, scores: [{ jobId: 'job-1', score: 80, title: '研发' }] };
+  const previous = { resumes: [resume], matchRuns: [run] };
+  const state = { currentUser: { role: 'student' }, history: previous, profile: resume.profile, resumeText: resume.rawText,
+    resumeFileName: resume.fileName, hasParsedResume: true, parseStatus: '已解析' };
+  let payload;
+  const refresh = new Function('state', 'apiRequest', 'repairProfileFromRawText', 'hasResumeEvidence', 'buildResumeParseStatus', 'createEmptyProfile',
+    body + '; return refreshStudentHistory;')(state, async () => payload, (profile) => profile, () => true, () => '已加载', () => ({}));
+  for (const invalid of [
+    { resumes: [null], matchRuns: [run] },
+    { resumes: [{ ...resume, id: '' }], matchRuns: [run] },
+    { resumes: [{ ...resume, rawText: 42 }], matchRuns: [run] },
+    { resumes: [{ ...resume, profile: [] }], matchRuns: [run] },
+    { resumes: [resume], matchRuns: [null] },
+    { resumes: [resume], matchRuns: [{ ...run, resumeId: '' }] },
+    { resumes: [resume], matchRuns: [{ ...run, scores: 'invalid' }] },
+    { resumes: [resume], matchRuns: [{ ...run, scores: [{ jobId: 'job-1', score: '80' }] }] },
+    null,
+  ]) {
+    payload = invalid;
+    await assert.rejects(refresh(), /有效简历历史记录/);
+    assert.equal(state.history, previous);
+    assert.equal(state.profile, resume.profile);
+    assert.equal(state.resumeText, resume.rawText);
+    assert.equal(state.parseStatus, '已解析');
+  }
+  payload = { resumes: [resume], matchRuns: [{ ...run, scores: [] }] };
+  await refresh();
+  assert.equal(state.history, payload);
+  assert.equal(state.parseStatus, '已加载');
+});

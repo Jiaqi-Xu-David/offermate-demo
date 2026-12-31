@@ -1895,7 +1895,15 @@ async function refreshStudentHistory() {
   if (user?.role !== 'student') return;
   const history = await apiRequest('/api/resumes');
   if (state.currentUser !== user) return;
-  if (!Array.isArray(history.resumes) || !Array.isArray(history.matchRuns)) {
+  const validId = (id) => typeof id === 'string' && Boolean(id.trim());
+  if (!Array.isArray(history?.resumes) || !Array.isArray(history?.matchRuns) ||
+    history.resumes.some((resume) =>
+      !validId(resume?.id) || !resume.profile || typeof resume.profile !== 'object' ||
+      Array.isArray(resume.profile) || typeof (resume.rawText ?? resume.profile.rawResume ?? '') !== 'string'
+    ) || history.matchRuns.some((run) =>
+      !validId(run?.id) || !validId(run.resumeId) || !Array.isArray(run.scores) ||
+      run.scores.some((score) => !validId(score?.jobId) || !Number.isFinite(score.score) || score.score < 0 || score.score > 100)
+    )) {
     throw new Error('服务器未返回有效简历历史记录，请稍后重试。');
   }
   state.history = history;
