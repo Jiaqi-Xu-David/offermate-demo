@@ -105,3 +105,25 @@ test('manual vacancy refresh blocks duplicates, keeps resume status and ignores 
     elements.refreshJobsButton.disabled = false;
   }
 });
+
+test('invalid or duplicate vacancy IDs preserve the last confirmed list and selection', async () => {
+  const body = source.slice(source.indexOf('async function refreshJobs()'), source.indexOf('\nasync function refreshStudentHistory('));
+  const customJob = { id: 'custom', source: 'custom' };
+  const confirmed = [customJob, { id: 'confirmed' }];
+  const state = { jobs: confirmed, selectedJobId: 'confirmed', customJob };
+  let payload;
+  const refresh = new Function('state', 'apiRequest', 'enrichJob', body + '; return refreshJobs;')(
+    state, async () => payload, (job) => job,
+  );
+  for (const invalid of [null, {}, { jobs: [null] }, { jobs: [{ id: '' }] },
+    { jobs: [{ id: ' ' }] }, { jobs: [{ id: 7 }] }, { jobs: [{ id: 'same' }, { id: 'same' }] }]) {
+    payload = invalid;
+    await assert.rejects(refresh(), /有效岗位列表/);
+    assert.equal(state.jobs, confirmed);
+    assert.equal(state.selectedJobId, 'confirmed');
+  }
+  payload = { jobs: [{ id: 'confirmed', title: '更新岗位' }] };
+  await refresh();
+  assert.deepEqual(state.jobs, [customJob, payload.jobs[0]]);
+  assert.equal(state.selectedJobId, 'confirmed');
+});

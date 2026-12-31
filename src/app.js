@@ -1876,7 +1876,11 @@ async function refreshJobs() {
   const user = state.currentUser;
   const payload = await apiRequest('/api/jobs');
   if (state.currentUser !== user) return;
-  if (!Array.isArray(payload.jobs)) throw new Error('服务器未返回有效岗位列表，请稍后重试。');
+  if (!Array.isArray(payload?.jobs) || payload.jobs.some((job) =>
+    typeof job?.id !== 'string' || !job.id.trim()
+  ) || new Set(payload.jobs.map((job) => job.id)).size !== payload.jobs.length) {
+    throw new Error('服务器未返回有效岗位列表，请稍后重试。');
+  }
   const apiJobs = payload.jobs.map(enrichJob);
   state.jobs = state.customJob
     ? [state.customJob, ...apiJobs.filter((job) => job.id !== state.customJob.id)]
