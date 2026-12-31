@@ -109,3 +109,22 @@ test('written English qualification alone does not verify spoken workplace commu
   assert.equal(spoken(['英语 CET-6']).points, 0);
   assert.equal(spoken(['英语口语沟通']).points, 5);
 });
+
+test('core skill coverage uses the same evidence as skill scoring, not interest or location labels', async () => {
+  const { getSkillMatchDetails } = await import('../src/matcher.js');
+  const job = { ...analyzeJobDescription({ title: '研发助理', city: '杭州', description: '需要 SQL 和 Python。' }),
+    niceToHave: ['Python'] };
+  const profile = {
+    skills: [], experiences: [], interests: ['Python'], cityPreferences: ['杭州', 'SQL'],
+    rawResume: '', skillEvidence: {},
+  };
+  const fit = analyzeJobFit(profile, job);
+  assert.deepEqual(fit.matchedTags, []);
+  assert.deepEqual(new Set(fit.gaps), new Set(['SQL', 'Python']));
+  assert.deepEqual(fit.matchedNiceToHave, ['Python']);
+  assert.ok(getSkillMatchDetails(profile, job).every((detail) => detail.score === 0));
+  const textOnly = { ...profile, rawResume: '使用 SQL 完成数据库课程项目。' };
+  assert.deepEqual(analyzeJobFit(textOnly, job).matchedTags, ['SQL']);
+  const contradictory = { ...profile, skills: ['SQL'], skillEvidence: { SQL: { count: 0, level: '未体现', sources: [] } } };
+  assert.deepEqual(analyzeJobFit(contradictory, job).matchedTags, []);
+});

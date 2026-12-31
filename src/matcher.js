@@ -1871,7 +1871,11 @@ function getProfileSkillEvidence(profile, skill) {
   const existingEvidence = profile.skillEvidence?.[skill];
   if (existingEvidence) return existingEvidence;
 
-  const profileText = profileToSearchText(profile);
+  const profileText = [
+    ...(profile.skills ?? []),
+    ...(profile.experiences ?? []),
+    profile.rawResume ?? '',
+  ].join('\n');
   const count = countTermOccurrences(profileText, skill);
   const appearsInSkillList = (profile.skills ?? []).some((item) => item === skill);
   const appearsInExperience = hasTextMatch(profile.experiences ?? [], skill);
@@ -2089,7 +2093,10 @@ function getMatchInputs(profile, job) {
     ...(profile.experiences ?? []),
     ...(profile.cityPreferences ?? []),
   ];
-  const matchedTags = (job.tags ?? []).filter((tag) => hasTextMatch(profileText, tag));
+  const matchedTags = (job.tags ?? []).filter((tag) => {
+    const evidence = getProfileSkillEvidence(profile, tag);
+    return evidence.count > 0 && evidence.level !== '未体现';
+  });
   const matchedNiceToHave = (job.niceToHave ?? []).filter((tag) => hasTextMatch(profileText, tag));
   const cityMatch = isCityMatch(profile.cityPreferences ?? [], job.city);
 

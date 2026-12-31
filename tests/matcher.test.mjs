@@ -2052,9 +2052,12 @@ test('builds recruiter-facing screening guidance for upload-only high-potential 
 test('sorts HR candidates by strongest submitted fit for review order', () => {
   const ordered = sortHrCandidatesForReview(CANDIDATES, JOBS);
 
+  // Interest in 商业分析 no longer doubles as a second hard-skill mention.
+  const submittedScores = ordered.map((item) => buildAdminCandidateInsight(item, JOBS).submittedJobs[0].score);
+  assert.deepEqual(submittedScores, [81, 81, 65]);
   assert.deepEqual(
     ordered.map((item) => item.id),
-    ['li-ruohan', 'davide', 'wang-ziang'],
+    ['davide', 'li-ruohan', 'wang-ziang'],
   );
 });
 
