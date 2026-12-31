@@ -14,6 +14,7 @@ import { APP_SCHEMA_SQL } from '../src/backend/schema.js';
 import {
   addJob,
   createAccountUser,
+  createResumeAndMatchRun,
   ensureAppData,
   createSession,
   deleteStudentResume,
@@ -90,6 +91,17 @@ function createD1TestDatabase() {
   return {
     sqlite,
     d1: {
+      batch(statements) {
+        sqlite.exec('BEGIN');
+        try {
+          const results = statements.map((statement) => statement.run());
+          sqlite.exec('COMMIT');
+          return results;
+        } catch (error) {
+          sqlite.exec('ROLLBACK');
+          throw error;
+        }
+      },
       prepare(sql) {
         const statement = sqlite.prepare(sql);
         let values = [];
@@ -2748,4 +2760,27 @@ test('keeps one paragraph break after removing OCR page markers', async () => {
     }) },
   );
   assert.equal(text, '姓名：林娜\n\n项目：２０２６ 数据分析\n作品：第１页为图表');
+});
+
+test('resume and all match scores are saved atomically if a later score insert fails', async (t) => {
+  const { sqlite, d1 } = createD1TestDatabase();
+  t.after(() => sqlite.close());
+  const env = { APP_DB: d1, OFFERMATE_ENCRYPTION_KEY: 'resume-transaction-test-key' };
+  const user = { id: 'user-resume-transaction', role: 'student' };
+  await ensureAppData(env);
+  sqlite.prepare(`INSERT INTO users (id, email, name, role, password_salt, password_hash, created_at)
+    VALUES (?, ?, ?, 'student', 'salt', 'hash', ?)`).run(user.id, 'transaction@example.com', '测试学生', new Date().toISOString());
+  const input = { fileName: 'resume.txt', rawText: '姓名：测试学生\n核心技能：SQL、Python\n项目经历：使用 SQL 分析订单数据，使用 Python 汇总销售指标。' };
+  const counts = () => ['resumes', 'match_runs', 'match_scores'].map((table) => sqlite.prepare(`SELECT count(*) AS count FROM ${table}`).get().count);
+  const before = counts();
+  sqlite.exec(`CREATE TRIGGER fail_second_match_score BEFORE INSERT ON match_scores
+    WHEN (SELECT count(*) FROM match_scores WHERE run_id = NEW.run_id) >= 1
+    BEGIN SELECT RAISE(ABORT, 'simulated score write failure'); END;`);
+  await assert.rejects(createResumeAndMatchRun(env, user, input), /simulated score write failure/);
+  assert.deepEqual(counts(), before);
+  sqlite.exec('DROP TRIGGER fail_second_match_score');
+  const saved = await createResumeAndMatchRun(env, user, input);
+  assert.ok(saved.run.scores.length > 1);
+  assert.deepEqual(counts(), [before[0] + 1, before[1] + 1, before[2] + saved.run.scores.length]);
+  assert.equal(sqlite.prepare('SELECT resume_id FROM match_runs WHERE id = ?').get(saved.run.id).resume_id, saved.resume.id);
 });

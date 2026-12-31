@@ -686,7 +686,7 @@ export async function createResumeAndMatchRun(
   const jobs = await listJobs(env);
   const rankings = rankJobs(profile, jobs);
 
-  await db
+  const statements = [db
     .prepare(
       `INSERT INTO resumes (
         id, user_id, file_name, raw_text, raw_text_cipher, file_data_base64, file_data_cipher,
@@ -707,13 +707,13 @@ export async function createResumeAndMatchRun(
       '{}',
       await encryptText(env, JSON.stringify(profile)),
       createdAt,
-    )
-    .run();
-  await db.prepare('INSERT INTO match_runs (id, user_id, resume_id, created_at) VALUES (?, ?, ?, ?)').bind(runId, user.id, resumeId, createdAt).run();
+    ),
+    db.prepare('INSERT INTO match_runs (id, user_id, resume_id, created_at) VALUES (?, ?, ?, ?)').bind(runId, user.id, resumeId, createdAt),
+  ];
 
   for (const analysis of rankings) {
     const explanation = buildScoreExplanation(profile, analysis.job);
-    await db
+    statements.push(db
       .prepare(
         `INSERT INTO match_scores (
           id, run_id, job_id, score, level, matched_tags_json, reasons_json, explanation_json, created_at
@@ -730,8 +730,11 @@ export async function createResumeAndMatchRun(
         JSON.stringify(explanation),
         createdAt,
       )
-      .run();
+    );
   }
+
+  // Persist the resume and its complete ranking together, or roll back all writes.
+  await db.batch(statements);
 
   return {
     resume: {
