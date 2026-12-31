@@ -91,3 +91,21 @@ test('explicit multi-city vacancies preserve all options when scoring location f
   assert.equal(points(['远程'], labelled), 0);
   assert.equal(points(['北京'], explicit), 0);
 });
+
+test('written English qualification alone does not verify spoken workplace communication', () => {
+  const job = analyzeJobDescription({
+    title: '研发助理', city: '杭州',
+    description: '需要 SQL，英语 CET-4，可阅读英文技术文档，并能进行英语口语沟通。',
+  });
+  assert.deepEqual(new Set(job.languageRequirements), new Set(['英语 CET-4', '英文文档阅读', '英语口语沟通']));
+  const dimension = (languages) => getScoreBreakdown({ ...STUDENT_PROFILE, languages }, job)
+    .find((item) => item.label === '语言要求');
+  assert.equal(dimension(['英语 CET-6']).points, 3);
+  assert.match(dimension(['英语 CET-6']).detail, /2\/3.*部分/);
+  assert.equal(dimension(['英语 CET-6', '英语口语沟通']).points, 5);
+  const spokenOnly = { ...job, languageRequirements: ['英语口语沟通'] };
+  const spoken = (languages) => getScoreBreakdown({ ...STUDENT_PROFILE, languages }, spokenOnly)
+    .find((item) => item.label === '语言要求');
+  assert.equal(spoken(['英语 CET-6']).points, 0);
+  assert.equal(spoken(['英语口语沟通']).points, 5);
+});

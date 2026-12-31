@@ -2138,7 +2138,7 @@ function satisfiesLanguageRequirement(profileLanguages = [], requirement) {
   ) {
     return true;
   }
-  if (requirement === '英语口语沟通' && profileLanguages.includes('英语 CET-6')) return true;
+  // A general written exam result alone does not establish spoken communication.
   return false;
 }
 
