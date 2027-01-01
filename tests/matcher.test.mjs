@@ -98,11 +98,16 @@ test('recognizes adjacent product operations evidence without inflating the scor
   const targetJob = JOBS.find((job) => job.id === 'product-ops-intern');
   const analysis = analyzeJobFit(STUDENT_PROFILE, targetJob);
 
-  // 转化漏斗 mentions count once each, rather than once per overlapping alias.
-  assert.equal(analysis.score, 64);
-  assert.equal(analysis.level, '暂缓');
+  // 转化漏斗 mentions count once each. The actual project descriptions also
+  // substantiate 问卷调研 (问卷) and 活动复盘 (复盘新人优惠券活动、活动数据复盘).
+  assert.equal(analysis.score, 75);
+  assert.equal(analysis.level, '可投递');
   assert.ok(analysis.matchedTags.includes('问卷调研'));
   assert.equal(STUDENT_PROFILE.skillEvidence['转化漏斗'].count, 2);
+  assert.deepEqual(STUDENT_PROFILE.skillEvidence['问卷调研'].sources, ['技能区', '项目/经历']);
+  assert.deepEqual(STUDENT_PROFILE.skillEvidence['活动复盘'].sources, ['项目/经历']);
+  const review = getSkillMatchDetails(STUDENT_PROFILE, targetJob).find((item) => item.name === '活动复盘');
+  assert.doesNotMatch(review.confidenceReason, /核心技能/);
 });
 
 test('parses the realistic sample resume into a student profile', () => {
@@ -4689,4 +4694,19 @@ test('recognizes REST Assured service testing skills in resumes and jobs', () =>
     assert.equal(parseResumeText(description).skills.includes('REST Assured'), expected);
     assert.equal(analyzeJobDescription({ title: '接口测试工程师', description }).tags.includes('REST Assured'), expected);
   }
+});
+
+test('skill evidence locates aliases in actual resume sections without crossing into later sections', () => {
+  const profile = parseResumeText(`姓名：测试学生
+核心技能：Python、JS
+项目经历：使用 JS 制作校园活动页面
+工作经历：使用 PostgreSQL 维护订单数据库
+自我评价：熟悉 Python，愿意学习 Docker
+教育背景：学习 Excel 基础课程`);
+  assert.deepEqual(profile.skillEvidence.JavaScript.sources, ['技能区', '项目/经历']);
+  assert.deepEqual(profile.skillEvidence.Python.sources, ['技能区']);
+  assert.deepEqual(profile.skillEvidence.PostgreSQL.sources, ['项目/经历']);
+  assert.ok(!profile.skillEvidence.Docker.sources.includes('项目/经历'));
+  assert.deepEqual(profile.skillEvidence.SQL.sources, ['项目/经历']);
+  assert.ok(!profile.skillEvidence.Excel.sources.includes('项目/经历'));
 });

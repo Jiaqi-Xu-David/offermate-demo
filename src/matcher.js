@@ -1111,14 +1111,31 @@ function inferResumeSkillLevel(text, skill, count) {
   return '未体现';
 }
 
+function collectSkillEvidenceSections(text) {
+  const sections = { skills: [], experience: [] };
+  let current = '';
+  const headings = [
+    ['skills', /^(?:核心技能|专业技能|掌握技能|技能证书(?:｜Skills)?|技能熟练度|技能|Technical Skills|Skills)(?:\s*[：:]\s*|$)/i],
+    ['experience', /^(?:实习经历|工作经历|项目经历|校园经历|实践经历|Work Experience|Experience|Projects)(?:\s*[：:]\s*|$)/i],
+    ['', /^(?:个人简历|基本资料|个人信息|教育背景|教育经历|毕业院校(?:｜Education)?|自我评价(?:｜About me)?|求职意向|城市偏好|联系方式|语言与软技能|语言能力|语言|软技能|兴趣爱好|Education|Languages|Interests|Summary)(?:\s*[：:]\s*|$)/i],
+  ];
+  for (const line of text.split('\n')) {
+    const heading = headings.find(([, pattern]) => pattern.test(line));
+    if (heading) current = heading[0];
+    if (current) sections[current].push(heading ? line.replace(heading[1], '') : line);
+  }
+  return sections;
+}
+
 function buildSkillEvidence(text, skills = SKILL_DICTIONARY) {
+  const sections = collectSkillEvidenceSections(text);
   return Object.fromEntries(
     skills
       .map((skill) => {
         const count = countTermOccurrences(text, skill);
         if (count === 0) return null;
-        const appearsInSkillSection = new RegExp(`核心技能[\\s\\S]{0,120}${escapeRegExp(skill)}`, 'i').test(text);
-        const appearsInProject = new RegExp(`(实习经历|项目经历|校园经历)[\\s\\S]*${escapeRegExp(skill)}`, 'i').test(text);
+        const appearsInSkillSection = sections.skills.some((line) => countTermOccurrences(line, skill) > 0);
+        const appearsInProject = sections.experience.some((line) => countTermOccurrences(line, skill) > 0);
         return [
           skill,
           {
@@ -1924,7 +1941,9 @@ function scoreEvidenceConfidence(evidence) {
     return {
       confidence: 1,
       confidenceLabel: '证据充分',
-      confidenceReason: '核心技能和项目经历能够相互印证',
+      confidenceReason: sources.some((source) => source === '技能区' || source === '核心技能')
+        ? '核心技能和项目经历能够相互印证'
+        : '简历中有多处相关证据，且有项目经历支撑',
       adjusted: false,
     };
   }
