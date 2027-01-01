@@ -2823,3 +2823,37 @@ test('administrator bootstrap rejects an existing student email without changing
   assert.equal(sqlite.prepare('SELECT role FROM users WHERE email_lookup = ?').get(await hashLookup(email)).role, 'student');
   assert.equal(sqlite.prepare("SELECT count(*) AS count FROM users WHERE role = 'admin'").get().count, 0);
 });
+
+test('failed resume deletion preserves the complete history and application link', async (t) => {
+  const { sqlite, d1 } = createD1TestDatabase();
+  t.after(() => sqlite.close());
+  const env = { APP_DB: d1, OFFERMATE_ENCRYPTION_KEY: 'resume-delete-transaction-test-key' };
+  const user = { id: 'user-delete-transaction', role: 'student' };
+  await ensureAppData(env);
+  sqlite.prepare(`INSERT INTO users (id, email, name, role, password_salt, password_hash, created_at)
+    VALUES (?, ?, ?, 'student', 'salt', 'hash', ?)`).run(user.id, 'delete-transaction@example.com', '测试学生', new Date().toISOString());
+  const saved = await createResumeAndMatchRun(env, user, {
+    fileName: 'resume.txt', rawText: '姓名：测试学生\n核心技能：SQL、Python',
+  });
+  const application = await submitApplication(env, user, 'data-analyst-intern');
+  const readState = () => ({
+    resume: sqlite.prepare('SELECT id FROM resumes WHERE id = ?').get(saved.resume.id),
+    run: sqlite.prepare('SELECT id FROM match_runs WHERE id = ?').get(saved.run.id),
+    scores: sqlite.prepare('SELECT id FROM match_scores WHERE run_id = ? ORDER BY id').all(saved.run.id),
+    application: sqlite.prepare('SELECT resume_id, status FROM applications WHERE id = ?').get(application.application.id),
+  });
+  const before = readState();
+  assert.ok(before.scores.length > 0);
+  assert.equal(before.application.resume_id, saved.resume.id);
+  sqlite.exec(`CREATE TRIGGER fail_resume_delete BEFORE DELETE ON resumes
+    WHEN OLD.id = '${saved.resume.id}'
+    BEGIN SELECT RAISE(ABORT, 'simulated resume delete failure'); END;`);
+  await assert.rejects(deleteStudentResume(env, user, saved.resume.id), /simulated resume delete failure/);
+  assert.deepEqual(readState(), before);
+  sqlite.exec('DROP TRIGGER fail_resume_delete');
+  await deleteStudentResume(env, user, saved.resume.id);
+  assert.deepEqual(readState(), {
+    resume: undefined, run: undefined, scores: [],
+    application: Object.assign(Object.create(null), before.application, { resume_id: null }),
+  });
+});
