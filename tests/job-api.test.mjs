@@ -60,3 +60,18 @@ test('HR detail summary does not mislabel a permanent role as an internship', as
   renderSummary({ source: 'seed' });
   assert.deepEqual(entries.find(([label]) => label === '类型'), ['类型', '校园招聘岗位']);
 });
+
+test('rejects malformed job detail fields instead of handing them to the renderer', async () => {
+  const job = { id: 'target-job', title: '研发助理', description: '协助开发服务', tags: ['Python'], hardSkillRequirements: [{ name: 'Python', requiredLevel: '基础' }] };
+  const fetchJob = (value) => async () => Response.json({ job: value });
+  for (const patch of [
+    { title: '' }, { title: null }, { description: 42 },
+    { tags: 'Python' }, { responsibilities: '维护服务' }, { softSkills: {} },
+    { languageRequirements: [null] }, { niceToHave: [42] },
+    { hardSkillRequirements: [null] }, { hardSkillRequirements: [{ name: '' }] },
+    { company: {} },
+  ]) {
+    assert.deepEqual(await fetchJobDetails(fetchJob({ ...job, ...patch }), job.id), { status: 'error' });
+  }
+  assert.deepEqual(await fetchJobDetails(fetchJob(job), job.id), { status: 'success', job });
+});
