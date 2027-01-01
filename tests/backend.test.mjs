@@ -2285,7 +2285,7 @@ test('exposes a public single-job endpoint without session auth', async () => {
   assert.ok(!jobsDetailApi.includes('requireUser'));
 });
 
-test('refuses to seed the demo administrator credentials in production', async (t) => {
+test('requires explicit bootstrap credentials for a new production administrator', async (t) => {
   const { sqlite, d1 } = createD1TestDatabase();
   t.after(() => sqlite.close());
   const env = {
@@ -2298,7 +2298,7 @@ test('refuses to seed the demo administrator credentials in production', async (
   const noAdmin = sqlite.prepare("SELECT id FROM users WHERE role = 'admin'").all();
   assert.equal(noAdmin.length, 0, 'production must not seed the demo administrator without explicit credentials');
 
-  const seeded = { ...env, OFFERMATE_ADMIN_PASSWORD_SALT: 'prod-salt', OFFERMATE_ADMIN_PASSWORD_HASH: 'prod-hash' };
+  const seeded = { ...env, OFFERMATE_ADMIN_EMAIL: 'production-test@example.invalid', OFFERMATE_ADMIN_PASSWORD_SALT: 'prod-salt', OFFERMATE_ADMIN_PASSWORD_HASH: 'prod-hash' };
   await ensureAppData(seeded);
   const admin = sqlite.prepare("SELECT password_salt, password_hash FROM users WHERE role = 'admin'").get();
   assert.equal(admin.password_salt, 'prod-salt');
@@ -2783,4 +2783,43 @@ test('resume and all match scores are saved atomically if a later score insert f
   assert.ok(saved.run.scores.length > 1);
   assert.deepEqual(counts(), [before[0] + 1, before[1] + 1, before[2] + saved.run.scores.length]);
   assert.equal(sqlite.prepare('SELECT resume_id FROM match_runs WHERE id = ?').get(saved.run.id).resume_id, saved.resume.id);
+});
+
+test('administrator bootstrap requires explicit initial credentials and does not rewrite existing accounts', async (t) => {
+  const { sqlite, d1 } = createD1TestDatabase();
+  t.after(() => sqlite.close());
+  const env = { APP_DB: d1, OFFERMATE_ENCRYPTION_KEY: 'bootstrap-test-key' };
+  const admins = () => sqlite.prepare("SELECT id, email_lookup, password_salt, password_hash FROM users WHERE role = 'admin'").all();
+  await ensureAppData(env);
+  assert.equal(admins().length, 0);
+  await assert.rejects(ensureAppData({ ...env, OFFERMATE_ADMIN_EMAIL: 'bootstrap@example.invalid' }), /OFFERMATE_ADMIN_PASSWORD_SALT/);
+  assert.equal(admins().length, 0);
+  const configured = {
+    ...env,
+    OFFERMATE_ADMIN_EMAIL: 'bootstrap@example.invalid',
+    OFFERMATE_ADMIN_PASSWORD_SALT: 'test-bootstrap-salt',
+    OFFERMATE_ADMIN_PASSWORD_HASH: await hashPassword('test-bootstrap-password', 'test-bootstrap-salt'),
+  };
+  await ensureAppData(configured);
+  assert.equal(admins().length, 1);
+  const before = admins();
+  await ensureAppData(env);
+  await ensureAppData({ ...configured, OFFERMATE_ADMIN_EMAIL: 'changed@example.invalid' });
+  assert.deepEqual(admins(), before);
+});
+
+test('administrator bootstrap rejects an existing student email without changing roles', async (t) => {
+  const { sqlite, d1 } = createD1TestDatabase();
+  t.after(() => sqlite.close());
+  const env = { APP_DB: d1, OFFERMATE_ENCRYPTION_KEY: 'bootstrap-collision-test-key' };
+  await ensureAppData(env);
+  const email = 'collision@example.invalid';
+  await createAccountUser(env, { name: '测试学生', email, role: 'student', password: 'fixture-password' });
+  await assert.rejects(ensureAppData({
+    ...env, OFFERMATE_ADMIN_EMAIL: email,
+    OFFERMATE_ADMIN_PASSWORD_SALT: 'test-collision-salt',
+    OFFERMATE_ADMIN_PASSWORD_HASH: await hashPassword('test-collision-password', 'test-collision-salt'),
+  }), /管理员邮箱.*已被占用/);
+  assert.equal(sqlite.prepare('SELECT role FROM users WHERE email_lookup = ?').get(await hashLookup(email)).role, 'student');
+  assert.equal(sqlite.prepare("SELECT count(*) AS count FROM users WHERE role = 'admin'").get().count, 0);
 });

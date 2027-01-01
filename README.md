@@ -116,13 +116,13 @@ npx wrangler pages dev . --port 4173
 | `SESSION_MAX_AGE_SECONDS` | 覆盖登录会话时长；最短 1 小时，最长 30 天 | 可选 |
 | `OFFERMATE_SESSION_MAX_AGE_SECONDS` | `SESSION_MAX_AGE_SECONDS` 的兼容别名 | 可选 |
 | `VISIT_ADMIN_TOKEN` | 访问 `/admin/visits` | 生产环境建议配置 |
-| `OFFERMATE_ADMIN_EMAIL` | 初始化管理员邮箱 | 生产环境建议覆盖 |
+| `OFFERMATE_ADMIN_EMAIL` | 初始化管理员邮箱 | 首次生产初始化必需 |
 | `OFFERMATE_ADMIN_NAME` | 初始化管理员名称 | 可选 |
-| `OFFERMATE_ADMIN_PASSWORD_SALT` | 初始化管理员密码 salt | 生产环境建议覆盖 |
-| `OFFERMATE_ADMIN_PASSWORD_HASH` | 初始化管理员密码哈希 | 生产环境建议覆盖 |
+| `OFFERMATE_ADMIN_PASSWORD_SALT` | 初始化管理员密码 salt | 首次生产初始化必需 |
+| `OFFERMATE_ADMIN_PASSWORD_HASH` | 初始化管理员密码哈希 | 首次生产初始化必需 |
 | `OFFERMATE_ENV=production` | 启用生产密钥强校验 | 生产部署必需 |
 
-新账号密码使用带版本标识的 PBKDF2-SHA-256（120,000 次迭代）派生，具体实现见 `src/backend/auth.js` 的 `hashPassword`。登录校验仍兼容已有的无版本 SHA-256 哈希，因此旧管理员配置可以平滑过渡；新部署应使用 `hashPassword` 生成版本化哈希，并在第一次生产请求前覆盖仓库内的开发默认值。
+新账号密码使用带版本标识的 PBKDF2-SHA-256（120,000 次迭代）派生，具体实现见 `src/backend/auth.js` 的 `hashPassword`。登录校验仍兼容已有的无版本 SHA-256 哈希，因此旧管理员配置可以平滑过渡；新部署应使用 `hashPassword` 生成版本化哈希，并在首次生产请求前通过环境变量配置管理员邮箱、salt 和哈希。仓库不提供默认管理员凭据；本地未配置时不创建管理员。已有管理员账号不会因初始化环境变量变化而被重写，也不会按历史用户标识自动删除账号。曾使用旧默认凭据的部署应由维护者确认并轮换该账号密码。
 
 ## 简历上传规则
 

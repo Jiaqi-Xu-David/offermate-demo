@@ -12,20 +12,6 @@ import { parseResumeProfile } from './deepseek.js';
 import { decryptText, encryptText, hashLookup, isEncryptedText } from './secure-data.js';
 import { APP_SCHEMA_SQL } from './schema.js';
 
-const DEFAULT_ADMIN = {
-  id: 'user-admin-davide-tech',
-  email: 'admin@davide.tech',
-  name: '大卫德管理员',
-  role: 'admin',
-  salt: 'offermate-admin-20260618',
-  passwordHash: '2490fb1512da914301297caa0367ecc587b8b58b76e670b1495a07df8541aa88',
-};
-
-const LEGACY_DEMO_USER_LOOKUPS = [
-  'c44abf87a6d36dc98cab56d6547c69a80631f0820256d0789777476a9aabec80',
-  '333132eff27d0d18f4c4e8ea3dc0985d0afe34a05dff1acde32c4279d191fff2',
-];
-
 function dbFromEnv(env) {
   const db = env.APP_DB ?? env.VISITS_DB;
   if (!db) throw new Error('D1 database binding is not configured');
@@ -328,69 +314,43 @@ async function ensureResumeEncryptionColumns(db, env) {
 }
 
 async function seedAdminUser(db, env) {
+  // Bootstrap only an empty admin set; never reset an existing account on a request.
+  if (await db.prepare("SELECT id FROM users WHERE role = 'admin' LIMIT 1").first()) return;
+
   const environment = String(env.OFFERMATE_ENV ?? env.ENVIRONMENT ?? '').trim().toLowerCase();
-  const hasExplicitAdminCredentials = Boolean(
-    env.OFFERMATE_ADMIN_PASSWORD_SALT && env.OFFERMATE_ADMIN_PASSWORD_HASH,
-  );
-  if (environment === 'production' && !hasExplicitAdminCredentials) {
-    throw new Error(
-      'Production requires OFFERMATE_ADMIN_PASSWORD_SALT and OFFERMATE_ADMIN_PASSWORD_HASH to override the demo administrator credentials.',
-    );
+  const email = String(env.OFFERMATE_ADMIN_EMAIL ?? '').trim().toLowerCase();
+  const name = String(env.OFFERMATE_ADMIN_NAME ?? '管理员').trim() || '管理员';
+  const passwordSalt = String(env.OFFERMATE_ADMIN_PASSWORD_SALT ?? '');
+  const passwordHash = String(env.OFFERMATE_ADMIN_PASSWORD_HASH ?? '');
+  if (!email && !passwordSalt && !passwordHash && environment !== 'production') return;
+  if (!email || !passwordSalt.trim() || !passwordHash.trim()) {
+    throw new Error('Administrator bootstrap requires OFFERMATE_ADMIN_EMAIL, OFFERMATE_ADMIN_PASSWORD_SALT and OFFERMATE_ADMIN_PASSWORD_HASH.');
   }
-
-  const email = String(env.OFFERMATE_ADMIN_EMAIL ?? DEFAULT_ADMIN.email).trim().toLowerCase();
-  const name = String(env.OFFERMATE_ADMIN_NAME ?? DEFAULT_ADMIN.name).trim();
   const emailLookup = await hashLookup(email);
-  const passwordSalt = String(env.OFFERMATE_ADMIN_PASSWORD_SALT ?? DEFAULT_ADMIN.salt);
-  const passwordHash = env.OFFERMATE_ADMIN_PASSWORD_HASH ?? DEFAULT_ADMIN.passwordHash;
-  const existing = await db.prepare("SELECT id FROM users WHERE role = 'admin' OR email_lookup = ? ORDER BY created_at ASC LIMIT 1").bind(emailLookup).first();
-  if (existing) {
-    await db
-      .prepare(
-        `UPDATE users
-         SET email = ?,
-             email_lookup = ?,
-             email_cipher = ?,
-             name = ?,
-             name_cipher = ?,
-             role = 'admin',
-             password_salt = ?,
-             password_hash = ?
-         WHERE id = ?`,
-      )
-      .bind(
-        maskEmail(existing.id),
-        emailLookup,
-        await encryptText(env, email),
-        maskName(DEFAULT_ADMIN.role),
-        await encryptText(env, name),
-        passwordSalt,
-        passwordHash,
-        existing.id,
-      )
-      .run();
-    return;
+  if (await db.prepare('SELECT id FROM users WHERE email_lookup = ? LIMIT 1').bind(emailLookup).first()) {
+    throw new Error('初始化管理员邮箱已被占用，请使用未注册的邮箱。');
   }
-
-  await db
-    .prepare(
-      `INSERT INTO users (
-        id, email, email_lookup, email_cipher, name, name_cipher, role, password_salt, password_hash, created_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    )
-    .bind(
-      DEFAULT_ADMIN.id,
-      maskEmail(DEFAULT_ADMIN.id),
-      emailLookup,
-      await encryptText(env, email),
-      maskName(DEFAULT_ADMIN.role),
-      await encryptText(env, name),
-      DEFAULT_ADMIN.role,
-      passwordSalt,
-      passwordHash,
-      nowIso(),
-    )
-    .run();
+  const id = createId('user');
+  // Guard the insert itself against another first request creating an admin.
+  await db.prepare(
+    `INSERT OR IGNORE INTO users (
+       id, email, email_lookup, email_cipher, name, name_cipher, role, password_salt, password_hash, created_at
+     ) SELECT ?, ?, ?, ?, ?, ?, 'admin', ?, ?, ?
+       WHERE NOT EXISTS (SELECT 1 FROM users WHERE role = 'admin')`,
+  ).bind(
+    id,
+    maskEmail(id),
+    emailLookup,
+    await encryptText(env, email),
+    maskName('admin'),
+    await encryptText(env, name),
+    passwordSalt,
+    passwordHash,
+    nowIso(),
+  ).run();
+  if (!await db.prepare("SELECT id FROM users WHERE role = 'admin' LIMIT 1").first()) {
+    throw new Error('初始化管理员邮箱已被占用，请使用未注册的邮箱。');
+  }
 }
 
 async function deleteUserCascade(db, userId) {
@@ -406,15 +366,6 @@ async function deleteUserCascade(db, userId) {
   await db.prepare('DELETE FROM match_runs WHERE user_id = ?').bind(userId).run();
   await db.prepare('DELETE FROM resumes WHERE user_id = ?').bind(userId).run();
   return db.prepare('DELETE FROM users WHERE id = ?').bind(userId).run();
-}
-
-async function purgeLegacyDemoUsers(db) {
-  for (const lookup of LEGACY_DEMO_USER_LOOKUPS) {
-    const user = await db.prepare('SELECT id FROM users WHERE email_lookup = ?').bind(lookup).first();
-    if (user?.id) {
-      await deleteUserCascade(db, user.id);
-    }
-  }
 }
 
 async function seedJobs(db) {
@@ -456,7 +407,6 @@ export async function ensureAppData(env) {
   await ensureUserEncryptionColumns(db, env);
   await ensureResumeEncryptionColumns(db, env);
   await seedAdminUser(db, env);
-  await purgeLegacyDemoUsers(db);
   await seedJobs(db);
   return db;
 }
