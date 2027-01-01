@@ -1517,6 +1517,14 @@ function extractExperienceEvidence(text) {
   return removeRedundantExperiences(unique([...bulletExperiences, ...evidenceLines])).slice(0, 8);
 }
 
+function extractResumeCityPreferences(text) {
+  const explicit = [...text.matchAll(/(?:^|\n)(?:城市偏好|意向城市|期望城市|求职地点|期望工作地点|Preferred Cities|Preferred Location)[ \t]*[：:][ \t]*([^\n]*)/gi)];
+  if (explicit.length) {
+    return extractKnownTerms(explicit.map((match) => stripAfterResumeLabels(match[1])).join('\n'), CITY_DICTIONARY);
+  }
+  return extractKnownTerms(text, CITY_DICTIONARY);
+}
+
 export function parseResumeText(text) {
   const normalizedText = normalizeResumeSourceText(text);
   const lines = normalizedText.split('\n').map((line) => line.trim()).filter(Boolean);
@@ -1526,7 +1534,7 @@ export function parseResumeText(text) {
   const skills = extractKnownTerms(normalizedText, SKILL_DICTIONARY);
   const skillEvidence = buildSkillEvidence(normalizedText, skills);
   const interests = unique([...extractKnownTerms(normalizedText, INTEREST_DICTIONARY), ...target.split(/[ /、]+/).filter(Boolean)]);
-  const cityPreferences = extractKnownTerms(normalizedText, CITY_DICTIONARY);
+  const cityPreferences = extractResumeCityPreferences(normalizedText);
   const languages = extractAliasTerms(normalizedText, LANGUAGE_RULES);
   const softSkills = extractKnownTerms(normalizedText, SOFT_SKILL_DICTIONARY);
   const experiences = extractExperienceEvidence(normalizedText);

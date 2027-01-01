@@ -4710,3 +4710,24 @@ test('skill evidence locates aliases in actual resume sections without crossing 
   assert.deepEqual(profile.skillEvidence.SQL.sources, ['项目/经历']);
   assert.ok(!profile.skillEvidence.Excel.sources.includes('项目/经历'));
 });
+
+test('uses explicit preferred cities rather than locations mentioned in education and experience', () => {
+  const profile = parseResumeText(`姓名：林一
+学校：上海交通大学 计算机科学 本科
+城市偏好：杭州 / 深圳
+项目经历：参与北京团队的远程开发
+核心技能：Python`);
+  assert.deepEqual(profile.cityPreferences, ['杭州', '深圳']);
+  const cityPoints = (city) => getScoreBreakdown(profile, analyzeJobDescription({
+    title: '软件开发实习生', city, description: '使用 Python 开发服务。',
+  })).find((item) => item.label === '地点匹配').points;
+  assert.equal(cityPoints('杭州'), 10);
+  assert.equal(cityPoints('深圳'), 10);
+  assert.equal(cityPoints('上海'), 0);
+  assert.equal(cityPoints('北京'), 0);
+  assert.equal(cityPoints('远程'), 0);
+  const unspecified = parseResumeText('姓名：林一\n学校：上海交通大学\n城市偏好：待补充');
+  assert.deepEqual(unspecified.cityPreferences, []);
+  const noExplicitPreference = parseResumeText('姓名：林一\n学校：上海交通大学');
+  assert.ok(noExplicitPreference.cityPreferences.includes('上海'));
+});
