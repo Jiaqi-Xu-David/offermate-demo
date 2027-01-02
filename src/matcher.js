@@ -1520,7 +1520,9 @@ function extractExperienceEvidence(text) {
 function extractResumeCityPreferences(text) {
   const explicit = [...text.matchAll(/(?:^|\n)(?:城市偏好|意向城市|期望城市|求职地点|期望工作地点|Preferred Cities|Preferred Location)[ \t]*[：:][ \t]*([^\n]*)/gi)];
   if (explicit.length) {
-    return extractKnownTerms(explicit.map((match) => stripAfterResumeLabels(match[1])).join('\n'), CITY_DICTIONARY);
+    const preferenceText = explicit.map((match) => stripAfterResumeLabels(match[1])).join('\n');
+    const cities = extractKnownTerms(preferenceText, CITY_DICTIONARY.filter((city) => city !== '远程'));
+    return isRemoteLocation(preferenceText) ? [...cities, '远程'] : cities;
   }
   return extractKnownTerms(text, CITY_DICTIONARY);
 }
@@ -1846,7 +1848,11 @@ const hasTextMatch = (items, keyword) => {
 const clampScore = (score) => Math.max(0, Math.min(100, score));
 
 function isRemoteLocation(value) {
-  return /远程|线上|remote|居家办公|在家办公|wfh|work from home|home office/i.test(String(value ?? ''));
+  const text = String(value ?? '')
+    .replace(/(?:不(?:支持|接受|允许|提供|考虑|可|能)|禁止|拒绝)[ \t]*(?:远程|线上|居家办公|在家办公)/g, '')
+    .replace(/\b(?:no|not|without)[ \t]+(?:remote|wfh|work from home|home office)\b/gi, '')
+    .replace(/\b(?:remote(?: work)?|wfh|work from home|home office)[ \t]+(?:is[ \t]+)?not[ \t]+(?:available|allowed|supported)\b/gi, '');
+  return /远程|线上|\bremote\b|居家办公|在家办公|\bwfh\b|work from home|home office/i.test(text);
 }
 
 function getLocationSignals(value) {

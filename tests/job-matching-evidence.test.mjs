@@ -128,3 +128,26 @@ test('core skill coverage uses the same evidence as skill scoring, not interest 
   const contradictory = { ...profile, skills: ['SQL'], skillEvidence: { SQL: { count: 0, level: '未体现', sources: [] } } };
   assert.deepEqual(analyzeJobFit(contradictory, job).matchedTags, []);
 });
+
+test('explicit negative remote location wording never awards a remote match', async () => {
+  const { parseResumeText } = await import('../src/matcher.js');
+  const onsite = analyzeJobDescription({ title: '研发助理', city: '上海（不支持远程）', description: '需要 SQL。' });
+  assert.equal(onsite.city, '上海');
+  const labelled = analyzeJobDescription({ title: '研发助理', description: '工作地点：杭州，不接受远程。需要 SQL。' });
+  assert.equal(labelled.city, '杭州');
+  const remote = analyzeJobDescription({ title: '研发助理', city: '远程', description: '需要 SQL。' });
+  const points = (cityPreferences, job) => getScoreBreakdown({ ...STUDENT_PROFILE, cityPreferences }, job)
+    .find((item) => item.label === '地点匹配').points;
+  assert.equal(points(['远程'], onsite), 0);
+  assert.equal(points(['上海'], onsite), 10);
+  assert.equal(points(['远程'], labelled), 0);
+  assert.equal(points(['不接受远程'], remote), 0);
+  assert.equal(points(['no remote'], remote), 0);
+  assert.deepEqual(parseResumeText('林同学\n城市偏好：上海，不接受远程').cityPreferences, ['上海']);
+  assert.deepEqual(parseResumeText('林同学\nPreferred Location: no remote').cityPreferences, []);
+  assert.deepEqual(parseResumeText('林同学\nPreferred Location: remote').cityPreferences, ['远程']);
+  assert.deepEqual(parseResumeText('林同学\n城市偏好：上海/可远程').cityPreferences, ['上海', '远程']);
+  const hybrid = analyzeJobDescription({ title: '研发助理', city: '杭州/可远程', description: '需要 SQL。' });
+  assert.equal(hybrid.city, '杭州/远程');
+  assert.equal(points(['远程'], hybrid), 10);
+});
