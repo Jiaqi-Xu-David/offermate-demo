@@ -89,6 +89,7 @@ const state = {
   applicationNotice: '',
   applicationNoticeJobId: '',
   applicationNoticeTone: '',
+  renderedApplicationContext: null,
   selectedJobId: 'data-analyst-intern',
   selectedCandidateId: '',
   hrCandidateFilters: { query: '', stage: 'all' },
@@ -223,6 +224,7 @@ function resetStudentWorkspaceState(name = '求职者') {
   state.applicationNotice = '';
   state.applicationNoticeJobId = '';
   state.applicationNoticeTone = '';
+  state.renderedApplicationContext = null;
   state.parseStatus = '等待上传 PDF 简历。解析完成后会提取技能、经历证据、语言与求职偏好。';
   if (elements.selectedFileName) elements.selectedFileName.textContent = '未选择文件';
   if (elements.resumeFile) elements.resumeFile.value = '';
@@ -871,12 +873,18 @@ async function toggleStudentApplication(job) {
 
 function renderApplicationAction(job) {
   if (!elements.applicationAction) return;
+  const previousContext = state.renderedApplicationContext;
+  const [previousCopy, previousButton] = elements.applicationAction.children;
+  const focused = document.activeElement;
+  const restoreFocus = previousContext?.jobId === job.id && previousContext.user === state.currentUser &&
+    Boolean(focused && (focused === previousButton || focused === previousCopy));
   const application = getApplicationForJob(job.id);
   const isPending = state.applicationPendingJobId === job.id;
   const hasEvidence = hasResumeEvidence(state.profile);
 
   const copy = document.createElement('div');
   copy.className = 'application-status-copy';
+  copy.tabIndex = -1;
   const title = document.createElement('strong');
   const detail = document.createElement('p');
   if (job.source === 'custom') {
@@ -911,6 +919,8 @@ function renderApplicationAction(job) {
   if (job.source === 'custom') button.textContent = '仅分析';
   button.addEventListener('click', () => toggleStudentApplication(job));
   elements.applicationAction.replaceChildren(copy, button);
+  state.renderedApplicationContext = { jobId: job.id, user: state.currentUser };
+  if (restoreFocus) (button.disabled ? copy : button).focus({ preventScroll: true });
 }
 
 function renderPriorityActionPanel(selectedJob, analysis, advice) {

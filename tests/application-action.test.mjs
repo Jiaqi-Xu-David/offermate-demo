@@ -213,3 +213,48 @@ test('resume deletion preserves data on unconfirmed responses and allows retry',
   assert.equal(state.hasParsedResume, false);
   assert.match(state.parseStatus, /已删除.*刷新/);
 });
+
+test('keyboard focus survives application status changes without moving to another vacancy or account', async () => {
+  const source = await readFile(new URL('../src/app.js', import.meta.url), 'utf8');
+  const body = source.slice(source.indexOf('async function toggleStudentApplication('), source.indexOf('\nfunction renderPriorityActionPanel('));
+  const document = { activeElement: null };
+  const node = () => ({
+    children: [], append(...children) { this.children.push(...children); },
+    focus() { if (!this.disabled) document.activeElement = this; },
+    addEventListener(_name, handler) { this.click = handler; },
+    replaceChildren(...children) {
+      if (this.children.includes(document.activeElement)) document.activeElement = null;
+      this.children = children;
+    },
+  });
+  document.createElement = node;
+  const elements = { applicationAction: node() };
+  const state = { currentUser: { id: 'student-a' }, applications: [], applicationPendingJobId: '', profile: {} };
+  const job = { id: 'a', title: '研发实习' };
+  let finish;
+  const handlers = new Function('elements', 'state', 'document', 'getApplicationForJob', 'hasResumeEvidence', 'formatApplicationTime', 'apiRequest', 'renderJobs', 'renderAnalysis', body + '; return { renderApplicationAction, toggleStudentApplication };')(
+    elements, state, document, (id) => state.applications.find((item) => item.jobId === id), () => true, () => '今天',
+    () => new Promise((resolve) => { finish = resolve; }), () => {}, () => handlers.renderApplicationAction(job),
+  );
+  handlers.renderApplicationAction(job);
+  elements.applicationAction.children[1].focus();
+  handlers.renderApplicationAction(job);
+  assert.equal(document.activeElement, elements.applicationAction.children[1]);
+  const pending = elements.applicationAction.children[1].click();
+  assert.equal(elements.applicationAction.children[1].disabled, true);
+  assert.equal(document.activeElement, elements.applicationAction.children[0]);
+  finish({ application: { id: 'app-a', jobId: 'a', status: 'submitted' } });
+  await pending;
+  assert.equal(document.activeElement, elements.applicationAction.children[1]);
+  assert.equal(document.activeElement.textContent, '撤回投递');
+  handlers.renderApplicationAction({ id: 'b' });
+  assert.equal(document.activeElement, null);
+  elements.applicationAction.children[1].focus();
+  state.currentUser = { id: 'student-b' };
+  handlers.renderApplicationAction({ id: 'b' });
+  assert.equal(document.activeElement, null);
+  const elsewhere = node();
+  elsewhere.focus();
+  handlers.renderApplicationAction({ id: 'b' });
+  assert.equal(document.activeElement, elsewhere);
+});
