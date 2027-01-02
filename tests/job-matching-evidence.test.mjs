@@ -151,3 +151,14 @@ test('explicit negative remote location wording never awards a remote match', as
   assert.equal(hybrid.city, '杭州/远程');
   assert.equal(points(['远程'], hybrid), 10);
 });
+
+test('mandatory or preferred labels do not cross independent JD sentences', async () => {
+  const { parseJobDescription } = await import('../src/matcher.js');
+  const priority = (description) => Object.fromEntries(parseJobDescription(description).hardSkillRequirements.map((item) => [item.name, item.priority]));
+  assert.deepEqual(priority('必须掌握 SQL。Python 优先。'), { SQL: 'required', Python: 'preferred' });
+  assert.deepEqual(priority('Python 加分；必须掌握 SQL。'), { SQL: 'required', Python: 'preferred' });
+  assert.deepEqual(priority('SQL required. Python preferred.'), { SQL: 'required', Python: 'preferred' });
+  assert.deepEqual(priority('必须掌握 SQL。工作中使用 Python。'), { SQL: 'required', Python: 'unclear' });
+  const levels = Object.fromEntries(parseJobDescription('必须掌握 SQL。Python 优先。').hardSkillRequirements.map((item) => [item.name, item.requiredLevel]));
+  assert.deepEqual(levels, { SQL: '必须', Python: '需具备' });
+});

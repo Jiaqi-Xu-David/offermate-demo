@@ -1618,7 +1618,7 @@ export function buildResumeSummary(profile, submittedJobTitles = []) {
 }
 
 function detectRequirementLevel(text, skill) {
-  const windows = findTermWindows(text, skill, 12).join(' ');
+  const windows = getRequirementClauses(text, skill).flatMap((clause) => findTermWindows(clause, skill, 12)).join(' ');
   if (/高级|精通|复杂/.test(windows)) return '高级';
   if (/必须|必备|必要|硬性/.test(windows)) return '必须';
   if (/熟练|熟练掌握/.test(windows)) return '熟练';
@@ -1632,7 +1632,7 @@ function getRequirementClauses(text, skill) {
   const terms = [skill, ...(KEYWORD_ALIASES[skill] ?? [])]
     .map((item) => String(item).toLocaleLowerCase('zh-CN'));
   return String(text ?? '')
-    .split(/[。；;\n]/)
+    .split(/[。；;\n]|\.\s+/)
     .map((item) => item.trim())
     .filter((clause) => {
       const normalized = clause.toLocaleLowerCase('zh-CN');
@@ -1657,7 +1657,7 @@ function detectRequirementPriority(text, skill) {
   });
   for (const position of positions) {
     const beforeStart = Math.max(0, position - 32);
-    const before = source.slice(beforeStart, position);
+    const before = source.slice(beforeStart, position).split(/[。；;\n]|\.\s+/).at(-1);
     const beforeMarkers = markers
       .flatMap(({ priority, pattern }) => {
         pattern.lastIndex = 0;
@@ -1666,7 +1666,7 @@ function detectRequirementPriority(text, skill) {
       .sort((left, right) => left.distance - right.distance);
     if (beforeMarkers[0]?.distance <= 28) return beforeMarkers[0].priority;
 
-    const after = source.slice(position + String(skill).length, position + String(skill).length + 14);
+    const after = source.slice(position + String(skill).length, position + String(skill).length + 14).split(/[。；;\n]|\.\s+/)[0];
     const afterMarkers = markers
       .flatMap(({ priority, pattern }) => {
         pattern.lastIndex = 0;
