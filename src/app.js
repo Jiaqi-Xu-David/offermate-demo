@@ -90,6 +90,7 @@ const state = {
   applicationNoticeJobId: '',
   applicationNoticeTone: '',
   renderedApplicationContext: null,
+  generatedSnippet: null,
   selectedJobId: 'data-analyst-intern',
   selectedCandidateId: '',
   hrCandidateFilters: { query: '', stage: 'all' },
@@ -225,6 +226,7 @@ function resetStudentWorkspaceState(name = '求职者') {
   state.applicationNoticeJobId = '';
   state.applicationNoticeTone = '';
   state.renderedApplicationContext = null;
+  state.generatedSnippet = null;
   state.parseStatus = '等待上传 PDF 简历。解析完成后会提取技能、经历证据、语言与求职偏好。';
   if (elements.selectedFileName) elements.selectedFileName.textContent = '未选择文件';
   if (elements.resumeFile) elements.resumeFile.value = '';
@@ -1750,17 +1752,25 @@ function renderInterviewQuestions(candidate, insight) {
 
 function renderSnippetPrompt(selectedJob) {
   if (!selectedJob) {
+    state.generatedSnippet = null;
     elements.generateSnippet.disabled = true;
     elements.tailoredSnippet.textContent = '暂无岗位，选择或添加 JD 后再生成简历片段。';
     return;
   }
   if (!state.hasParsedResume) {
+    state.generatedSnippet = null;
     elements.generateSnippet.disabled = true;
     elements.tailoredSnippet.textContent = '上传并解析简历后，可以基于当前岗位生成一段可放入简历的项目表达。';
     return;
   }
 
   elements.generateSnippet.disabled = false;
+  const generated = state.generatedSnippet;
+  if (generated && generated.user === state.currentUser && generated.profile === state.profile && generated.job === selectedJob) {
+    elements.tailoredSnippet.textContent = generated.text;
+    return;
+  }
+  state.generatedSnippet = null;
   elements.tailoredSnippet.textContent = `已选择「${selectedJob.title}」。点击生成后，会基于解析出的经历改写简历片段。`;
 }
 
@@ -2238,7 +2248,9 @@ elements.generateSnippet.addEventListener('click', () => {
     renderSnippetPrompt(selectedJob);
     return;
   }
-  elements.tailoredSnippet.textContent = buildTailoredResumeSnippet(state.profile, selectedJob);
+  const text = buildTailoredResumeSnippet(state.profile, selectedJob);
+  state.generatedSnippet = { user: state.currentUser, profile: state.profile, job: selectedJob, text };
+  elements.tailoredSnippet.textContent = text;
   elements.tailoredSnippet.classList.add('pulse');
   window.setTimeout(() => elements.tailoredSnippet.classList.remove('pulse'), 500);
 });

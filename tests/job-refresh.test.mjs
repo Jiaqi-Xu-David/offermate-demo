@@ -127,3 +127,47 @@ test('invalid or duplicate vacancy IDs preserve the last confirmed list and sele
   assert.deepEqual(state.jobs, [customJob, payload.jobs[0]]);
   assert.equal(state.selectedJobId, 'confirmed');
 });
+
+test('a generated resume snippet survives unrelated renders but not changed resume or vacancy', () => {
+  const prompt = source.slice(source.indexOf('function renderSnippetPrompt('), source.indexOf('\nfunction renderAdminInsight('));
+  const click = source.slice(source.indexOf("elements.generateSnippet.addEventListener('click'"), source.indexOf('\nelements.openAdminModal.addEventListener'));
+  const first = { id: 'a', title: '研发助理' };
+  const second = { id: 'b', title: '数据助理' };
+  const state = { currentUser: { id: 'student' }, hasParsedResume: true, profile: { name: '候选人' }, jobs: [first, second], selectedJobId: first.id };
+  let handler;
+  let builds = 0;
+  const elements = {
+    generateSnippet: { disabled: false, addEventListener(_name, callback) { handler = callback; } },
+    tailoredSnippet: { textContent: '', classList: { add() {}, remove() {} } },
+  };
+  const render = new Function('elements', 'state', 'buildTailoredResumeSnippet', 'window', prompt + click + '; return renderSnippetPrompt;')(
+    elements, state, (profile, job) => { builds++; return `${profile.name} 的 ${job.title} 表达`; }, { setTimeout() {} },
+  );
+  render(first);
+  handler();
+  assert.equal(elements.tailoredSnippet.textContent, '候选人 的 研发助理 表达');
+  render(first);
+  assert.equal(elements.tailoredSnippet.textContent, '候选人 的 研发助理 表达');
+  assert.equal(builds, 1);
+  state.selectedJobId = second.id;
+  render(second);
+  assert.match(elements.tailoredSnippet.textContent, /已选择「数据助理」/);
+  handler();
+  state.profile = { name: '新简历' };
+  render(second);
+  assert.match(elements.tailoredSnippet.textContent, /点击生成/);
+  handler();
+  state.currentUser = { id: 'another-student' };
+  render(second);
+  assert.match(elements.tailoredSnippet.textContent, /点击生成/);
+  handler();
+  const updated = { ...second, title: '更新后的岗位' };
+  state.jobs = [first, updated];
+  render(updated);
+  assert.match(elements.tailoredSnippet.textContent, /已选择「更新后的岗位」/);
+  handler();
+  state.hasParsedResume = false;
+  render(updated);
+  assert.equal(elements.generateSnippet.disabled, true);
+  assert.doesNotMatch(elements.tailoredSnippet.textContent, /新简历 的/);
+});
