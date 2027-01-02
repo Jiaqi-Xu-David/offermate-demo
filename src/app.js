@@ -580,6 +580,8 @@ function renderResumeHistory() {
             throw new Error('服务器未确认删除结果，请刷新页面后核实简历状态。');
           }
           confirmed = true;
+          const activeResumeId = state.history.resumes?.[0]?.id;
+          const deletingActiveResume = !activeResumeId || activeResumeId === run.resumeId;
           state.history = {
             ...state.history,
             resumes: (state.history.resumes ?? []).filter((resume) => resume.id !== run.resumeId),
@@ -588,17 +590,23 @@ function renderResumeHistory() {
           state.applications = state.applications.map((application) => application.resumeId === run.resumeId
             ? { ...application, resumeId: null }
             : application);
-          state.hasParsedResume = false;
-          state.profile = createEmptyProfile(state.currentUser?.name ?? '求职者');
-          state.resumeText = '';
-          state.resumeFileName = '';
+          if (deletingActiveResume) {
+            state.hasParsedResume = false;
+            state.profile = createEmptyProfile(state.currentUser?.name ?? '求职者');
+            state.resumeText = '';
+            state.resumeFileName = '';
+          }
           await refreshStudentHistory();
           if (state.currentUser !== user) return;
-          state.parseStatus = state.hasParsedResume ? '记录已删除，已加载上一份简历。' : DEFAULT_PARSE_STATUS;
+          state.parseStatus = state.hasParsedResume
+            ? (deletingActiveResume ? '记录已删除，已加载上一份简历。' : '记录已删除，当前简历已保留。')
+            : DEFAULT_PARSE_STATUS;
           render();
         } catch (error) {
           if (state.currentUser !== user) return;
-          state.parseStatus = confirmed ? '记录已删除，但历史记录刷新失败，请刷新页面重新加载。' : error.message;
+          state.parseStatus = confirmed
+            ? `记录已删除，但历史记录刷新失败，请刷新页面重新加载。${state.hasParsedResume ? '当前简历已保留。' : ''}`
+            : error.message;
           if (confirmed) render();
           else renderProfile();
         } finally {

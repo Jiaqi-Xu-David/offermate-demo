@@ -258,3 +258,29 @@ test('keyboard focus survives application status changes without moving to anoth
   handlers.renderApplicationAction({ id: 'b' });
   assert.equal(document.activeElement, elsewhere);
 });
+
+test('deleting an older resume with a failed history refresh preserves the active resume', async () => {
+  const source = await readFile(new URL('../src/app.js', import.meta.url), 'utf8');
+  const body = source.slice(source.indexOf('function renderResumeHistory()'), source.indexOf('\nfunction appendResumeLine('));
+  const node = () => ({ children: [], append(...children) { this.children.push(...children); }, setAttribute() {}, addEventListener(_name, handler) { this.click = handler; }, replaceChildren(...children) { this.children = children; } });
+  const elements = { resumeHistoryList: node() };
+  const profile = { name: '当前简历', skills: ['Java'] };
+  const newest = { id: 'resume-new', fileName: 'new.pdf', profile };
+  const older = { id: 'resume-old', fileName: 'old.pdf' };
+  const state = { currentUser: { name: '学生' }, profile, resumeText: '当前简历 Java', resumeFileName: 'new.pdf', hasParsedResume: true,
+    history: { resumes: [newest, older], matchRuns: [{ resumeId: newest.id, fileName: newest.fileName }, { resumeId: older.id, fileName: older.fileName }] },
+    applications: [{ jobId: 'a', resumeId: older.id }, { jobId: 'b', resumeId: newest.id }] };
+  const render = new Function('elements', 'state', 'document', 'window', 'apiRequest', 'createEmptyProfile', 'refreshStudentHistory', 'DEFAULT_PARSE_STATUS', 'render', 'renderProfile', body + '; return renderResumeHistory;')(
+    elements, state, { createElement: node }, { confirm: () => true }, async () => ({ deleted: true, resumeId: older.id }), () => ({}),
+    async () => { throw new Error('offline'); }, '等待简历', () => {}, () => {},
+  );
+  render();
+  await elements.resumeHistoryList.children[1].children[2].click();
+  assert.deepEqual(state.history.resumes, [newest]);
+  assert.equal(state.profile, profile);
+  assert.equal(state.resumeText, '当前简历 Java');
+  assert.equal(state.resumeFileName, 'new.pdf');
+  assert.equal(state.hasParsedResume, true);
+  assert.deepEqual(state.applications, [{ jobId: 'a', resumeId: null }, { jobId: 'b', resumeId: newest.id }]);
+  assert.match(state.parseStatus, /已删除.*当前简历已保留/);
+});
